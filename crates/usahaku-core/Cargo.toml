@@ -1,0 +1,9 @@
+[package]
+name = "usahaku-core"
+version = "0.1.0"
+edition = "2021"
+description = "UsahaKu ledger core: SQLite schema, migrations, invariant-tested money/stock logic"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
