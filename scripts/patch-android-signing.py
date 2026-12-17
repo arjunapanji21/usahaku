@@ -47,7 +47,15 @@ if 'create("release")' not in text:
 # Template Tauri: plugins{} dulu, lalu import + val keystoreProperties.
 # Statement sebelum plugins{} membuat import sesudahnya invalid, jadi
 # header (bila belum ada) disisipkan SETELAH blok plugins, bukan di atas.
-if "val keystoreProperties" not in text:
+# dedupe import yang mungkin dobel dari patch sebelumnya/template
+seen=set(); dedup=[]
+for l in text.splitlines(True):
+    if l.strip() in ("import java.util.Properties","import java.io.FileInputStream"):
+        if l.strip() in seen: continue
+        seen.add(l.strip())
+    dedup.append(l)
+text=''.join(dedup)
+if not re.search(r"keystoreProperties\s*=", text):
     m=re.search(r"plugins\s*\{",text)
     if not m: sys.exit("unexpected build.gradle.kts: no plugins block")
     depth=0; i=m.end()-1
@@ -57,7 +65,10 @@ if "val keystoreProperties" not in text:
             depth-=1
             if depth==0: break
         i+=1
-    text=text[:i+1]+"\n\n"+header+text[i+1:]
+    hdr=header
+    for imp in ("import java.io.FileInputStream\n","import java.util.Properties\n"):
+        if imp.strip() in seen: hdr=hdr.replace(imp,"")
+    text=text[:i+1]+"\n\n"+hdr+text[i+1:]
 # point the release build type at the signing config
 if not has_signing_config:
     if 'getByName("release") {' not in text:
