@@ -5,12 +5,14 @@ HPP, kasir, biaya operasional, laporan keuangan. Input sesederhana mungkin.
 Arah desain terkunci di [DESIGN.md](DESIGN.md) (2026-12-17). Nama UsahaKu masih
 placeholder. Identifier Android `com.lunakeras.usahaku` juga placeholder.
 
-Status: **Sprint 1 (shell + paritas visual)** — lihat [PROJECT_PLAN.md](PROJECT_PLAN.md).
-Repo publik: github.com/arjunapanji21/usahaku. CI run #3 sukses menghasilkan APK
-debug (120 MB) yang sudah terinstall di HP Arjuna; temuan visualnya (header
-tertutup status bar, ikon nav, skala tipografi) diperbaiki di Sprint 1.
-Fitur layar masih empty-state berlabel jujur; belum ada APK release bertanda
-tangan atau rilis apa pun.
+Status: **Sprint 2+3 (data layer nyata + belanja manual/stok)** — lihat
+[PROJECT_PLAN.md](PROJECT_PLAN.md). Repo publik: github.com/arjunapanji21/usahaku.
+Sprint 1 terkunci dari screenshot HP Arjuna (CI run #8, safe-area/ikon/skala
+prototype). Sprint 2+3: onboarding profil, item CRUD, Beranda KPI/tren/aktivitas
+dari ledger SQLite nyata, Stok, Belanja Manual multi-baris + searchable select +
+konversi satuan + moving average + opname + void + daftar belanja; core 22/22
+test PASS. Kasir/Foto Struk/Produksi/Kas masih empty-state jujur sprint
+berikutnya; belum ada APK release bertanda tangan atau rilis apa pun.
 
 ## Stack
 
@@ -107,6 +109,7 @@ backup aman wajib sebelum rilis pertama. Belum ada keystore yang dibuat.
 
 ## Delivery Gate (anti-slop During)
 
-PASS sebagai Sprint 1 shell: safe-area native, ikon lonceng+nav+gear, skala
-tipografi prototype, empty-state jujur, tema terang/gelap terverifikasi preview
-390px. FAIL untuk rilis — fitur inti sprint berikutnya, belum rilis.
+PASS sebagai Sprint 2+3: data nyata SQLite, belanja/stok end-to-end teruji core
+22/22 + preview 390px terang/gelap, skala Sprint 1 utuh. FAIL untuk rilis —
+Kasir/Produksi/Kas/laporan/auth/bridge native sprint berikutnya, verifikasi HP
+batch ini menyusul setelah CI, belum ada signing.

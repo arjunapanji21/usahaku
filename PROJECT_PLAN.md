@@ -50,9 +50,9 @@ Prinsip yang tidak boleh dilanggar di sprint mana pun (dari DESIGN.md):
 | Sprint | Nama | Status |
 |---|---|---|
 | S0 | Scaffold: struktur, skema, inti ledger, shell UI, CI APK debug | ✅ Selesai (CI run #3 sukses, APK debug terinstall di HP Arjuna) |
-| S1 | Shell + safe-area + paritas visual prototype | 🔄 Sedang dikerjakan |
-| S2 | Data layer nyata: profil, item, dashboard dari SQLite | ⏳ Belum |
-| S3 | Belanja manual + stok + searchable select + satuan konversi/moving average/opname | ⏳ Belum |
+| S1 | Shell + safe-area + paritas visual prototype | ✅ Selesai (terkunci screenshot HP Arjuna 2026-12-17, CI run #8) |
+| S2 | Data layer nyata: profil, item, dashboard dari SQLite | ✅ Kode+test selesai 2026-12-17, menunggu CI + verifikasi HP |
+| S3 | Belanja manual + stok + searchable select + satuan konversi/moving average/opname | ✅ Kode+test selesai 2026-12-17, menunggu CI + verifikasi HP |
 | S4 | Produksi + HPP | ⏳ Belum |
 | S5 | Kasir + keranjang + pembayaran (varian/paket/grosir/tahan/diskon/draf) | ⏳ Belum |
 | S6 | Kas + ledger + void + tutup kas + piutang/hutang + prive/modal | ⏳ Belum |
@@ -285,7 +285,7 @@ debug 120 MB → diukur ulang di S12 (release + optimasi), bukan ditebak sekaran
 
 ---
 
-### S1 — Shell + safe-area + paritas visual prototype 🔄 Sedang dikerjakan
+### S1 — Shell + safe-area + paritas visual prototype ✅ Selesai
 
 **Tujuan.** Shell aplikasi benar dan nyaman di HP nyata, setara prototype
 gelombang 2, sehingga layar fitur S2+ dibangun di atas fondasi visual yang sudah
@@ -346,7 +346,7 @@ suite tetap hijau).
 
 ---
 
-### S2 — Data layer nyata: profil, item, dashboard SQLite ⏳ Belum
+### S2 — Data layer nyata: profil, item, dashboard SQLite ✅ Kode selesai, verifikasi device menyusul
 
 **Tujuan.** Aplikasi berhenti menampilkan data contoh: profil toko, daftar item,
 dan angka Beranda dibaca/ditulis sungguhan ke SQLite lewat core dan `api.ts`.
@@ -394,7 +394,7 @@ tambah item, tutup-buka aplikasi, data utuh.
 
 ---
 
-### S3 — Belanja manual + stok + searchable select + satuan konversi/moving average/opname ⏳ Belum
+### S3 — Belanja manual + stok + searchable select + satuan konversi/moving average/opname ✅ Kode selesai, verifikasi device menyusul
 
 **Tujuan.** Jalur masuk bahan lengkap dan benar hitungannya: belanja tercatat,
 stok bertambah dalam satuan pakai, harga rata-rata bergerak menggerakkan nilai
