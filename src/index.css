@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Clean-ui mobile tokens (DESIGN.md §6): slate/zinc neutrals, one emerald accent. */
+@theme {
+  --color-accent: #059669;
+  --color-accent-strong: #047857;
+  --font-sans: ui-sans-system, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
+.num { @apply tabular-nums; }
+.btn-primary {
+  @apply min-h-11 rounded-xl bg-emerald-600 px-4 font-bold text-white shadow-md
+    transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
+    focus-visible:outline-emerald-600;
+}
+.btn-outline {
+  @apply min-h-11 rounded-xl border border-slate-300 bg-white px-4 font-semibold
+    text-slate-800 transition active:scale-[0.98] focus-visible:outline-2
+    focus-visible:outline-offset-2 focus-visible:outline-emerald-600
+    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
+}
+.card { @apply rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900; }
+.badge { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold; }
