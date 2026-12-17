@@ -54,19 +54,18 @@ jobs:
       - name: Check signing secrets
         id: signing
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then echo "present=true" >> "$GITHUB_OUTPUT";
+          if [ -n "$STORE_PASSWORD" ]; then echo "present=true" >> "$GITHUB_OUTPUT";
           else echo "present=false" >> "$GITHUB_OUTPUT"; echo "Signing secrets belum ada: release APK dilewati."; fi
       - name: Decode keystore and write keystore.properties
         if: steps.signing.outputs.present == 'true'
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/usahaku-release.jks"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in scripts/keystore.enc -out "$RUNNER_TEMP/usahaku-release.jks" -pass env:STORE_PASSWORD
           cat > src-tauri/gen/android/keystore.properties <<PROPS
           storeFile=$RUNNER_TEMP/usahaku-release.jks
           storePassword=$STORE_PASSWORD
