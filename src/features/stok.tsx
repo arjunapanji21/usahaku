@@ -84,18 +84,18 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
   return (
     <>
       {shopping.length > 0 && (
-        <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3">
+        <section className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 p-3">
           <div className="flex items-center gap-2">
-            <Icon name="list" size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
-            <h2 className="text-[15px] font-semibold text-amber-800 dark:text-amber-300">
+            <Icon name="list" size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <h2 className="text-[14px] leading-5 font-semibold text-amber-800 dark:text-amber-300">
               Daftar Belanja ({shopping.length} item menipis)
             </h2>
           </div>
-          <ul className="mt-2 space-y-1">
+          <ul className="mt-1.5 space-y-0.5">
             {shopping.slice(0, 20).map((i) => {
               const s = suggestedBuy(i);
               return (
-                <li key={i.id} className="num flex items-baseline justify-between gap-3 text-[13px] text-amber-900 dark:text-amber-200">
+                <li key={i.id} className="num flex items-baseline justify-between gap-2.5 text-[13px] leading-[18px] text-amber-900 dark:text-amber-200">
                   <span className="min-w-0 truncate">
                     {i.name} · sisa {fmtQty(i.stock_milli)} {i.unit} · beli ±{fmtQty(s.qtyMilli)} {i.unit}
                   </span>
@@ -119,17 +119,17 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
               const s = suggestedBuy(i);
               return { item: i, qtyMilli: s.qtyMilli, totalRupiah: s.estimateRupiah };
             }))}
-            className="btn-primary mt-2.5 flex w-full items-center justify-center gap-2 text-[14px]">
-            <Icon name="clipboard" size={18} /> Jadikan Belanja Manual
+            className="btn-primary mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] whitespace-nowrap">
+            <Icon name="clipboard" size={16} /> Jadikan Belanja Manual
           </button>
           <button onClick={onGoDaftarBelanja}
-            className="btn-outline mt-2 flex w-full items-center justify-center gap-2 text-[14px]">
-            <Icon name="list" size={18} /> Buka Daftar Belanja (checklist + WA)
+            className="btn-outline mt-1.5 flex h-11 w-full items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] whitespace-nowrap">
+            <Icon name="list" size={16} /> Buka Daftar Belanja (checklist + WA)
           </button>
         </section>
       )}
 
-      <div className="flex gap-2.5">
+      <div className="flex gap-2">
         <div className="relative flex-1">
           <Icon name="search" size={18}
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500 dark:text-zinc-400" />
@@ -137,23 +137,23 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
             aria-label="Cari item" onChange={(e) => { setQuery(e.target.value); setShowAll(false); }} />
         </div>
         <button onClick={() => setAdding(true)}
-          className="btn-primary flex shrink-0 items-center gap-1.5 text-[14px]">
-          <Icon name="plus" size={18} /> Item
+          className="btn-primary flex h-11 shrink-0 items-center gap-1 rounded-[14px] px-3 text-[13.5px] whitespace-nowrap">
+          <Icon name="plus" size={16} /> Item
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
-        <button onClick={() => setScanOpen(true)}
-          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="barcode" size={17} /> Scan Barcode
+      <div className="grid grid-cols-3 gap-2">
+        <button onClick={() => setScanOpen(true)} aria-label="Scan Barcode"
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="barcode" size={15} /> Scan
         </button>
         <button onClick={onGoDaftarBelanja}
-          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="list" size={17} /> Daftar Belanja
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="list" size={15} /> Daftar Belanja
         </button>
         <button onClick={onGoImport}
-          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="clipboard" size={17} /> Import CSV
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="clipboard" size={15} /> Import CSV
         </button>
       </div>
 
@@ -171,7 +171,7 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
           cta="Tambah Item" onCta={() => setAdding(true)} />
       ) : (
         <>
-          <div className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+          <div className="card divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
             {visibleShown.map((i) => <ItemRow key={i.id} item={i} onOpen={setDetailId} />)}
           </div>
           {visible.length > visibleShown.length && (
@@ -196,7 +196,7 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
       {inactive.length > 0 && (
         <section>
           <SectionTitle>Nonaktif ({inactive.length})</SectionTitle>
-          <div className="card mt-2 divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+          <div className="card mt-2 divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
             {inactiveShown.map((i) => <ItemRow key={i.id} item={i} onOpen={setDetailId} />)}
           </div>
           {inactive.length > inactiveShown.length && (
@@ -212,8 +212,8 @@ export function Stok({ dataVersion, onChanged, onToast, onMakePurchase, onGoRiwa
       )}
 
       <button onClick={onGoRiwayat}
-        className="btn-outline flex w-full items-center justify-center gap-2 text-[14px]">
-        <Icon name="history" size={18} /> Riwayat Belanja
+        className="btn-outline flex h-11 w-full items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] whitespace-nowrap">
+        <Icon name="history" size={16} /> Riwayat Belanja
       </button>
 
       {adding && (
@@ -280,10 +280,10 @@ const ItemRow = memo(function ItemRow({ item, onOpen }: { item: Item; onOpen: (i
       : "Belum ada harga beli";
   return (
     <button onClick={() => onOpen(item.id)}
-      className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
+      className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[15px] leading-5 font-medium">{item.name}</span>
+          <span className="min-w-0 truncate text-[14.5px] leading-5 font-medium">{item.name}</span>
           {item.active && item.stock_milli <= 0 && kind !== "menu" && <SoftBadge tone="rose">Habis</SoftBadge>}
           {item.active && low && item.stock_milli > 0 && <SoftBadge tone="amber">Menipis</SoftBadge>}
           {!item.active && <SoftBadge>Nonaktif</SoftBadge>}
@@ -291,11 +291,11 @@ const ItemRow = memo(function ItemRow({ item, onOpen }: { item: Item; onOpen: (i
         <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">{meta}</span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="num block text-[15px] leading-5 font-bold">
+        <span className="num block text-[14.5px] leading-5 font-bold">
           {fmtQty(item.stock_milli)} <span className="text-[12px] font-semibold text-slate-500 dark:text-zinc-400">{item.unit}</span>
         </span>
         {item.min_stock_milli > 0 && (
-          <span className="num block text-[11px] leading-4 text-slate-500 dark:text-zinc-400">
+          <span className="num block text-[11.5px] leading-4 text-slate-500 dark:text-zinc-400">
             ambang {fmtQty(item.min_stock_milli)}
           </span>
         )}

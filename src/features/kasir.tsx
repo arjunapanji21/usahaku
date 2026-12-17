@@ -292,21 +292,21 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
       <BackRow title="Kasir" onBack={onBack} />
 
       {draftPending && (
-        <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3">
-          <p className="text-[14px] leading-5 font-semibold text-amber-800 dark:text-amber-300">
+        <section className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 p-3">
+          <p className="text-[13.5px] leading-5 font-semibold text-amber-800 dark:text-amber-300">
             Ada draf keranjang tersimpan
           </p>
           <p className="num mt-0.5 text-[12px] leading-4 text-amber-800 dark:text-amber-300">
             {draftPending.lines.length} baris · {draftPending.lines.map((l) => `${fmtQty(l.qtyMilli)} ${l.name}`).join(", ")}
             {draftPending.heldName && <> · pesanan “{draftPending.heldName}”</>}
           </p>
-          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-            <button className="btn-outline text-[13px]" onClick={async () => {
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button className="btn-outline h-11 rounded-[14px] text-[13px] whitespace-nowrap" onClick={async () => {
               setDraftPending(null);
               await api.kasir.clearDraft().catch(() => { /* abaikan */ });
               onToast("Draf keranjang dihapus");
             }}>Hapus Draf</button>
-            <button className="btn-primary text-[13px]" onClick={() => {
+            <button className="btn-primary h-11 rounded-[14px] text-[13px] whitespace-nowrap" onClick={() => {
               applyPayload(draftPending);
               setDraftPending(null);
               onToast("Draf keranjang dilanjutkan");
@@ -316,23 +316,23 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
       )}
 
       {settlingDp && (
-        <section className="rounded-2xl border border-emerald-600/30 bg-emerald-600/10 px-3.5 py-3">
+        <section className="rounded-[14px] border border-emerald-600/30 bg-emerald-600/10 p-3">
           <p className="num text-[13px] leading-5 text-emerald-800 dark:text-emerald-300">
             Melunasi DP <strong>{settlingDp.order_name || settlingDp.customer_name}</strong> —
             sudah dibayar {rupiah(settlingDp.paid_rupiah)} dari {rupiah(settlingDp.total_rupiah)}.
             Isi keranjang sesuai pesanan, lalu bayar sisanya.
           </p>
           <button onClick={() => setSettlingDp(null)}
-            className="btn-outline mt-2 flex w-full items-center justify-center text-[13px]">
+            className="btn-outline mt-2 flex h-11 w-full items-center justify-center rounded-[14px] text-[13px] whitespace-nowrap">
             Batalkan Pelunasan DP
           </button>
         </section>
       )}
 
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-3 gap-2">
         <button onClick={() => setHeldOpen(true)}
-          className="btn-outline relative flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="pause" size={17} /> Tahan
+          className="btn-outline relative flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[13px] whitespace-nowrap">
+          <Icon name="pause" size={15} /> Tahan
           {held.length > 0 && (
             <span className="num absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-700 px-1 text-[11px] font-bold text-white">
               {held.length}
@@ -340,8 +340,8 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
           )}
         </button>
         <button onClick={() => setDpOpen(true)}
-          className="btn-outline relative flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="receipt" size={17} /> DP
+          className="btn-outline relative flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[13px] whitespace-nowrap">
+          <Icon name="receipt" size={15} /> DP
           {dps.length > 0 && (
             <span className="num absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[11px] font-bold text-white">
               {dps.length}
@@ -349,38 +349,38 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
           )}
         </button>
         <button onClick={() => setHistoryOpen(true)}
-          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
-          <Icon name="history" size={17} /> Riwayat
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[13px] whitespace-nowrap">
+          <Icon name="history" size={15} /> Riwayat
         </button>
       </div>
 
       <SearchBox value={query} onChange={(v) => { setQuery(v); setShowAll(false); }}
         placeholder="Cari menu / paket…" label="Cari menu atau paket" />
-      <div className="flex gap-2.5">
+      <div className="flex gap-2">
         <div className="relative flex-1">
-          <Icon name="barcode" size={18}
+          <Icon name="barcode" size={16}
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500 dark:text-zinc-400" />
-          <input className="input num pl-10" value={barcode} inputMode="numeric"
+          <input className="input num h-11 rounded-[14px] pl-10 text-[13px]" value={barcode} inputMode="numeric"
             placeholder="Barcode" aria-label="Kode barcode manual"
             onChange={(e) => setBarcode(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void findBarcode(); }} />
         </div>
         <button onClick={() => void findBarcode()}
-          className="btn-outline shrink-0 px-3 text-[13px]">Cari Kode</button>
+          className="btn-outline h-11 shrink-0 rounded-[14px] px-2.5 text-[13px] whitespace-nowrap">Cari Kode</button>
         <button onClick={() => setScanOpen(true)}
-          className="btn-primary flex shrink-0 items-center gap-1 px-3 text-[13px]">
-          <Icon name="camera" size={17} /> Scan
+          className="btn-primary flex h-11 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-[13px] whitespace-nowrap">
+          <Icon name="camera" size={15} /> Scan
         </button>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <div className="flex-1">
           <Segmented label="Jenis jualan" value={filter} onChange={setFilter} options={[
             { id: "semua", label: "Semua" }, { id: "menu", label: "Menu" },
             { id: "paket", label: "Paket" },
           ]} />
         </div>
-        <div className="flex shrink-0 rounded-xl bg-slate-200/70 p-1 dark:bg-zinc-800" role="group" aria-label="Tampilan menu">
+        <div className="flex shrink-0 rounded-[14px] bg-slate-200/70 p-1 dark:bg-zinc-800" role="group" aria-label="Tampilan menu">
           <button aria-label="Tampilan grid" aria-pressed={layout === "grid"}
             onClick={() => setLayout("grid")}
             className={`flex h-11 w-11 items-center justify-center rounded-lg ${layout === "grid" ? "bg-white shadow-sm dark:bg-zinc-900" : "text-slate-500 dark:text-zinc-400"}`}>
@@ -403,36 +403,36 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
           {showPackages && visiblePackages.length > 0 && (
             <section>
               <SectionTitle>Paket</SectionTitle>
-              <div className={layout === "grid" ? "mt-2 grid grid-cols-2 gap-2.5" : "card mt-2 divide-y divide-slate-100 p-0 dark:divide-zinc-800"}>
+              <div className={layout === "grid" ? "mt-2 grid grid-cols-2 gap-2" : "card mt-2 divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800"}>
                 {packagesShown.map((pkg) => layout === "grid" ? (
                   <button key={pkg.id} onClick={() => addPackage(pkg)}
-                    className="card relative px-3.5 py-3 text-left transition active:scale-[0.98]">
+                    className="card relative rounded-[14px] p-3 text-left transition active:scale-[0.98]">
                     {inCartQty(lineKey(null, pkg.id, null)) > 0 && (
-                      <span className="num absolute top-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-700 px-1.5 text-[12px] font-bold text-white">
+                      <span className="num absolute top-2 right-2 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-emerald-700 px-1 text-[11.5px] font-bold text-white">
                         {fmtQty(inCartQty(lineKey(null, pkg.id, null)))}
                       </span>
                     )}
-                    <span className={`block truncate text-[15px] leading-5 font-semibold ${inCartQty(lineKey(null, pkg.id, null)) > 0 ? "pr-7" : ""}`}>{pkg.name}</span>
-                    <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
+                    <span className={`line-clamp-2 text-[14.5px] leading-[19px] font-semibold ${inCartQty(lineKey(null, pkg.id, null)) > 0 ? "pr-6" : ""}`}>{pkg.name}</span>
+                    <span className="num mt-0.5 line-clamp-2 text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
                       {pkg.components.map((c) => `${fmtQty(c.qty_milli)} ${c.item_name}`).join(" + ")}
                     </span>
-                    <span className="num mt-1.5 block text-[15px] font-bold text-emerald-700 dark:text-emerald-400">
+                    <span className="num mt-1 block text-[15px] leading-5 font-bold text-emerald-700 dark:text-emerald-400">
                       {rupiah(pkg.price_rupiah)}
                     </span>
-                    <SoftBadge tone="emerald">Paket</SoftBadge>
+                    <span className="mt-1 block"><SoftBadge tone="emerald">Paket</SoftBadge></span>
                   </button>
                 ) : (
-                  <div key={pkg.id} className="flex min-h-[56px] items-center gap-3 px-3.5 py-2.5">
+                  <div key={pkg.id} className="flex min-h-[52px] items-center gap-2.5 px-3 py-2.5">
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="truncate text-[15px] leading-5 font-medium">{pkg.name}</span>
+                        <span className="line-clamp-2 min-w-0 text-[14.5px] leading-[19px] font-medium">{pkg.name}</span>
                         <SoftBadge tone="emerald">Paket</SoftBadge>
                       </span>
                       <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
                         {pkg.components.map((c) => `${fmtQty(c.qty_milli)} ${c.item_name}`).join(" + ")}
                       </span>
                     </span>
-                    <span className="num shrink-0 text-[14px] font-bold">{rupiah(pkg.price_rupiah)}</span>
+                    <span className="num shrink-0 text-[15px] font-bold">{rupiah(pkg.price_rupiah)}</span>
                     <button onClick={() => addPackage(pkg)} aria-label={`Tambah paket ${pkg.name}`}
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow transition active:scale-95">
                       <Icon name="plus" size={20} />
@@ -451,45 +451,47 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
                   {query.trim() ? `Tidak ada menu “${query.trim()}”.` : "Belum ada menu siap jual — buat di Stok → Menu."}
                 </p>
               ) : layout === "grid" ? (
-                <div className="mt-2 grid grid-cols-2 gap-2.5">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {menusShown.map((item) => {
                     const qty = cart.filter((l) => l.itemId === item.id)
                       .reduce((sum, l) => sum + l.qtyMilli, 0);
                     return (
                       <button key={item.id} onClick={() => tapItem(item)}
-                        className="card relative px-3.5 py-3 text-left transition active:scale-[0.98]">
+                        className="card relative rounded-[14px] p-3 text-left transition active:scale-[0.98]">
                         {qty > 0 && (
-                          <span className="num absolute top-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-700 px-1.5 text-[12px] font-bold text-white">
+                          <span className="num absolute top-2 right-2 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-emerald-700 px-1 text-[11.5px] font-bold text-white">
                             {fmtQty(qty)}
                           </span>
                         )}
-                        <span className={`block truncate text-[15px] leading-5 font-semibold ${qty > 0 ? "pr-7" : ""}`}>{item.name}</span>
+                        <span className={`line-clamp-2 text-[14.5px] leading-[19px] font-semibold ${qty > 0 ? "pr-6" : ""}`}>{item.name}</span>
                         <span className="num mt-0.5 block text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
                           Stok {fmtQty(item.stock_milli)} {item.unit}
                           {item.stock_milli <= 0 && <span className="font-bold text-rose-600 dark:text-rose-400"> · habis</span>}
                         </span>
-                        <span className="num mt-1.5 block text-[15px] font-bold text-emerald-700 dark:text-emerald-400">
+                        <span className="num mt-1 block text-[15px] leading-5 font-bold text-emerald-700 dark:text-emerald-400">
                           {item.variants.length > 0 ? "mulai " : ""}{rupiah(item.sell_price_rupiah)}
                         </span>
-                        <span className="mt-1 flex flex-wrap gap-1">
-                          {item.variants.length > 0 && <SoftBadge>{item.variants.length} varian</SoftBadge>}
-                          {item.wholesale_price_rupiah > 0 && (
-                            <SoftBadge tone="amber">
-                              Grosir {rupiah(item.wholesale_price_rupiah)} ≥{fmtQty(item.wholesale_min_qty_milli)}
-                            </SoftBadge>
-                          )}
-                        </span>
+                        {(item.variants.length > 0 || item.wholesale_price_rupiah > 0) && (
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {item.variants.length > 0 && <SoftBadge>{item.variants.length} varian</SoftBadge>}
+                            {item.wholesale_price_rupiah > 0 && (
+                              <SoftBadge tone="amber">
+                                Grosir {rupiah(item.wholesale_price_rupiah)} ≥{fmtQty(item.wholesale_min_qty_milli)}
+                              </SoftBadge>
+                            )}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <div className="card mt-2 divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+                <div className="card mt-2 divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
                   {menusShown.map((item) => (
-                    <div key={item.id} className="flex min-h-[56px] items-center gap-3 px-3.5 py-2.5">
+                    <div key={item.id} className="flex min-h-[52px] items-center gap-2.5 px-3 py-2.5">
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="truncate text-[15px] leading-5 font-medium">{item.name}</span>
+                          <span className="line-clamp-2 min-w-0 text-[14.5px] leading-[19px] font-medium">{item.name}</span>
                           {item.variants.length > 0 && <SoftBadge>{item.variants.length} varian</SoftBadge>}
                           {item.stock_milli <= 0 && <SoftBadge tone="rose">Habis</SoftBadge>}
                         </span>
@@ -498,7 +500,7 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
                           {item.wholesale_price_rupiah > 0 && <> · grosir {rupiah(item.wholesale_price_rupiah)} ≥{fmtQty(item.wholesale_min_qty_milli)}</>}
                         </span>
                       </span>
-                      <span className="num shrink-0 text-[14px] font-bold">
+                      <span className="num shrink-0 text-[15px] font-bold">
                         {item.variants.length > 0 ? "mulai " : ""}{rupiah(item.sell_price_rupiah)}
                       </span>
                       <button onClick={() => tapItem(item)} aria-label={`Tambah ${item.name}`}
@@ -516,21 +518,21 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
 
       {(menus.length > menusShown.length || visiblePackages.length > packagesShown.length) && (
         <button onClick={() => setShowAll(true)}
-          className="btn-outline flex w-full items-center justify-center text-[13px]">
+          className="btn-outline flex h-11 w-full items-center justify-center rounded-[14px] text-[13px]">
           Tampilkan semua ({menus.length} menu{visiblePackages.length ? `, ${visiblePackages.length} paket` : ""})
         </button>
       )}
-      {cart.length > 0 && <div className="h-16" aria-hidden />}
+      {cart.length > 0 && <div className="h-14" aria-hidden />}
       {cart.length > 0 && !cartOpen && !payOpen && (
-        <div className="fixed inset-x-0 bottom-[68px] z-10 mx-auto max-w-md px-3.5">
+        <div className="fixed inset-x-0 bottom-[68px] z-10 mx-auto max-w-md px-3">
           <button onClick={() => setCartOpen(true)}
-            className="btn-primary flex w-full items-center gap-3 px-4 py-1 text-left shadow-lg">
-            <Icon name="cart" size={22} className="shrink-0" />
+            className="btn-primary flex h-[52px] w-full items-center gap-2.5 rounded-[14px] px-3.5 text-left shadow-lg">
+            <Icon name="cart" size={20} className="shrink-0" />
             <span className="num min-w-0 flex-1 truncate text-[14px] font-bold">
               Keranjang · {fmtQty(cartQty)} item
               {heldName && <> · “{heldName}”</>}
             </span>
-            <span className="num shrink-0 text-[16px] font-bold">{rupiah(total)}</span>
+            <span className="num shrink-0 text-[15px] font-bold">{rupiah(total)}</span>
           </button>
         </div>
       )}

@@ -17,7 +17,7 @@ import { TxDetailSheet } from "./transaksi";
 import { clearDraft, readDraft, useAutosaveDraft } from "../lib/draft";
 
 /** S6 Kas. Saldo dari ledger (tunai laci + QRIS), Catat Biaya/Pendapatan
- *  solid 68px, prive/modal terpisah dari laba, riwayat ledger + detail +
+ *  solid 56px, prive/modal terpisah dari laba, riwayat ledger + detail +
  *  void, tutup kas dengan selisih beralasan, piutang bon per pelanggan
  *  (bayar sebagian/lunas alokasi tertua, batas bon, pratinjau WA sopan),
  *  hutang supplier. Gas/listrik dicatat di sini sebagai biaya operasional. */
@@ -71,7 +71,7 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
   if (!dash && !error) return <Loading label="Memuat Kas…" />;
   if (!dash) return <ErrorBox message={error} onRetry={() => setNonce((n) => n + 1)} />;
 
-  const bigBtn = "flex h-[68px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-2 text-[14px] font-bold text-white shadow-md transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2";
+  const bigBtn = "flex h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 text-[14px] font-bold text-white shadow-md transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2";
 
   return (
     <>
@@ -86,25 +86,25 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
       <div className="grid grid-cols-2 gap-2.5">
         <button onClick={() => setRecordKind("biaya")}
           className={`${bigBtn} bg-rose-600 focus-visible:outline-rose-600`}>
-          <Icon name="trending" size={20} className="shrink-0 rotate-180" />Catat Biaya
+          <Icon name="trending" size={19} className="shrink-0 rotate-180" />Catat Biaya
         </button>
         <button onClick={() => setRecordKind("pendapatan")}
           className={`${bigBtn} bg-emerald-700 focus-visible:outline-emerald-700`}>
-          <Icon name="trending" size={20} className="shrink-0" />Catat Pendapatan
+          <Icon name="trending" size={19} className="shrink-0" />Catat Pendapatan
         </button>
       </div>
       <div className="grid grid-cols-3 gap-2.5">
         <button onClick={() => setRecordKind("prive")}
-          className="btn-outline flex items-center justify-center gap-1 px-1 text-[12px] whitespace-nowrap">
-          <Icon name="users" size={17} /> Ambil Uang
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="users" size={15} /> Ambil Uang
         </button>
         <button onClick={() => setRecordKind("modal")}
-          className="btn-outline flex items-center justify-center gap-1 px-1 text-[12px] whitespace-nowrap">
-          <Icon name="banknote" size={17} /> Tambah Modal
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="banknote" size={15} /> Tambah Modal
         </button>
         <button onClick={() => setClosingOpen(true)}
-          className="btn-outline flex items-center justify-center gap-1 px-1 text-[12px] whitespace-nowrap">
-          <Icon name="lock" size={17} /> Tutup Kas
+          className="btn-outline flex h-11 items-center justify-center gap-1 rounded-[14px] px-1.5 text-[12.5px] whitespace-nowrap">
+          <Icon name="lock" size={15} /> Tutup Kas
         </button>
       </div>
 
@@ -121,7 +121,7 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
             body="Biaya operasional (termasuk gas & listrik), pendapatan lain, penjualan, dan belanja akan tercatat di ledger ini."
             cta="Catat Biaya Pertama" onCta={() => setRecordKind("biaya")} />
         ) : (
-          <div className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+          <div className="card divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
             {ledger.map((entry) => {
               const label = entry.kind ? kindLabel(entry.kind) : "Mutasi Kas";
               const sub = [...new Set([entry.category_name, entry.note, entry.reason]
@@ -130,23 +130,23 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
                   && x.toLowerCase() !== label.toLowerCase()))].join(" · ");
               const row = (
                 <>
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
                     entry.delta_rupiah < 0
                       ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
                       : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"}`}>
                     <Icon name={entry.delta_rupiah < 0 ? "trending" : "banknote"}
-                      size={19} className={entry.delta_rupiah < 0 ? "rotate-180" : ""} />
+                      size={18} className={entry.delta_rupiah < 0 ? "rotate-180" : ""} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate text-[15px] leading-5 font-medium">
+                      <span className="line-clamp-2 min-w-0 text-[14px] leading-[19px] font-medium">
                         {label}{sub ? ` · ${sub}` : ""}
                       </span>
                       <SoftBadge tone={entry.wallet === "qris" ? "emerald" : "slate"}>
                         {entry.wallet === "qris" ? "QRIS" : "Tunai"}
                       </SoftBadge>
                     </span>
-                    <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
+                    <span className="num mt-0.5 block truncate text-[11.5px] leading-4 text-slate-500 dark:text-zinc-400">
                       {fmtDateTimeShort(entry.created_at)} · saldo {rupiah(entry.balance_rupiah)}
                     </span>
                   </span>
@@ -158,7 +158,7 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
                   </span>
                 </>
               );
-              const cls = "flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left";
+              const cls = "flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left";
               return entry.transaction_id !== null ? (
                 <button key={entry.id} onClick={() => setOpenTx(entry.transaction_id)}
                   className={`${cls} transition active:bg-slate-50 dark:active:bg-zinc-800`}>
@@ -181,13 +181,13 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
             <p className="num px-0.5 text-[13px] text-slate-500 dark:text-zinc-400">
               Total piutang {rupiah(dash.piutang_rupiah)} — belum masuk saldo sampai dibayar.
             </p>
-            <div className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+            <div className="card divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
               {debtors.map((c) => (
                 <button key={c.id} onClick={() => setOpenCustomer(c)}
-                  className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
+                  className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate text-[15px] leading-5 font-medium">{c.name}</span>
+                      <span className="min-w-0 truncate text-[14.5px] leading-5 font-medium">{c.name}</span>
                       {isOverdue(c.nearest_due_date) && <SoftBadge tone="rose">Lewat tempo</SoftBadge>}
                     </span>
                     <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
@@ -196,7 +196,7 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
                       {c.bon_limit_rupiah > 0 && <> · batas {rupiah(c.bon_limit_rupiah)}</>}
                     </span>
                   </span>
-                  <span className="num shrink-0 text-[15px] font-bold text-amber-700 dark:text-amber-400">
+                  <span className="num shrink-0 text-[14.5px] font-bold text-amber-700 dark:text-amber-400">
                     {rupiah(c.outstanding_rupiah)}
                   </span>
                   <Icon name="chevronRight" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
@@ -216,17 +216,17 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
             <p className="num px-0.5 text-[13px] text-slate-500 dark:text-zinc-400">
               Total hutang {rupiah(dash.hutang_rupiah)} — saldo baru berkurang saat dibayar.
             </p>
-            <div className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+            <div className="card divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
               {creditors.map((s) => (
                 <button key={s.id} onClick={() => setOpenSupplier(s)}
-                  className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
+                  className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
                   <span className="min-w-0 flex-1">
-                    <span className="truncate text-[15px] leading-5 font-medium">{s.name}</span>
+                    <span className="block truncate text-[14.5px] leading-5 font-medium">{s.name}</span>
                     <span className="num mt-0.5 block text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
                       {s.open_count} belanja belum dibayar
                     </span>
                   </span>
-                  <span className="num shrink-0 text-[15px] font-bold text-rose-600 dark:text-rose-400">
+                  <span className="num shrink-0 text-[14.5px] font-bold text-rose-600 dark:text-rose-400">
                     {rupiah(s.outstanding_rupiah)}
                   </span>
                   <Icon name="chevronRight" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
@@ -240,18 +240,18 @@ export function Kas({ dataVersion, storeName, onChanged, onToast }: {
       {tab === "tutup" && (
         <>
           <button onClick={() => setClosingOpen(true)}
-            className="btn-primary flex w-full items-center justify-center gap-2 text-[14px]">
-            <Icon name="lock" size={18} /> Tutup Kas Hari Ini
+            className="btn-primary flex h-11 w-full items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] whitespace-nowrap">
+            <Icon name="lock" size={16} /> Tutup Kas Hari Ini
           </button>
           {closings.length === 0 ? (
             <EmptyState icon="lock" title="Belum pernah tutup kas"
               body="Tutup kas membandingkan uang tunai fisik di laci dengan catatan aplikasi. Selisih dicatat beralasan, bukan dilarang." />
           ) : (
-            <div className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
+            <div className="card divide-y divide-slate-100 rounded-[14px] p-0 dark:divide-zinc-800">
               {closings.map((c) => (
-                <div key={c.id} className="px-3.5 py-3">
+                <div key={c.id} className="px-3 py-2.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="num text-[15px] leading-5 font-semibold">{fmtDate(c.closing_date)}</p>
+                    <p className="num text-[14.5px] leading-5 font-semibold">{fmtDate(c.closing_date)}</p>
                     {c.variance_rupiah === 0
                       ? <SoftBadge tone="emerald">Pas</SoftBadge>
                       : <SoftBadge tone="amber">Selisih {rupiah(c.variance_rupiah)}</SoftBadge>}

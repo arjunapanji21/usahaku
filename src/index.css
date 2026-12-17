@@ -45,7 +45,7 @@ html, body, #root { height: 100%; }
   outline-offset: 2px;
 }
 .dark :focus-visible { outline-color: #34d399; /* emerald-400 di zinc-900/950 */ }
-body { @apply bg-slate-50 text-[15px] text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
+body { @apply bg-slate-50 text-[14px] text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
 .num { @apply tabular-nums; }
 
 /* Safe-area (Sprint 1): Tauri Android WebView renders edge-to-edge under the
@@ -60,29 +60,29 @@ html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px
 
 @layer components {
 .btn-primary {
-  @apply min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white shadow-md
+  @apply min-h-11 rounded-xl bg-emerald-700 px-3.5 text-[14px] font-bold text-white shadow-sm
     transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-emerald-700;
 }
 .btn-outline {
-  @apply min-h-11 rounded-xl border border-slate-300 bg-white px-4 font-semibold
+  @apply min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 text-[14px] font-semibold
     text-slate-800 transition active:scale-[0.98] focus-visible:outline-2
     focus-visible:outline-offset-2 focus-visible:outline-emerald-600
     dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
 }
-.card { @apply rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900; }
+.card { @apply rounded-[14px] border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900; }
 .badge { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold; }
 
-/* Forms (Sprint 2+3): 44px targets, 15px text (no iOS zoom), one style. */
+/* Forms: 44px targets, radius 12, 14px text (density fix), one style. */
 .input {
-  @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[15px]
+  @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[14px]
     text-slate-900 placeholder:text-slate-500 focus:border-emerald-600
     focus:outline-2 focus:outline-emerald-600/30
     dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400;
 }
 select.input { @apply appearance-none pr-9; }
 .btn-danger {
-  @apply min-h-11 rounded-xl bg-rose-600 px-4 font-bold text-white shadow-md
+  @apply min-h-11 rounded-xl bg-rose-600 px-3.5 text-[14px] font-bold text-white shadow-sm
     transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-rose-600 disabled:opacity-40 disabled:shadow-none;
 }

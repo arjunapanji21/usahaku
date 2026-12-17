@@ -305,8 +305,8 @@ export default function App() {
       <Header subtitle={subtitle} unreadCount={unreadCount}
         onBell={() => setOverlay("notifikasi")} />
       {clockWarning && (
-        <div role="alert" className="mx-3.5 mt-3 flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
-          <p className="min-w-0 flex-1 text-[13px] leading-5 text-amber-800 dark:text-amber-300">
+        <div role="alert" className="mx-3 mt-2.5 flex items-start gap-2 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+          <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-amber-800 dark:text-amber-300">
             {clockWarning.message}
           </p>
           <button onClick={() => {
@@ -318,7 +318,7 @@ export default function App() {
           </button>
         </div>
       )}
-      <main className="flex-1 space-y-3 overflow-y-auto px-3.5 pt-3 pb-28">
+      <main className="flex-1 space-y-2.5 overflow-y-auto px-3 pt-2.5 pb-24">
         <ErrorBoundary resetKey={`${screen}|${overlay ?? ""}|${settingDetail}`}>
         <Suspense fallback={<Loading label="Memuat layar…" />}>
         {overlay === "notifikasi" && (
@@ -441,7 +441,7 @@ export default function App() {
 
 function Toast({ text }: { text: string }) {
   return (
-    <div role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit max-w-[90%] rounded-full bg-zinc-900 px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+    <div role="status" className="fixed inset-x-0 bottom-20 z-50 mx-auto w-fit max-w-[90%] rounded-full bg-zinc-900 px-3.5 py-2 text-center text-[13px] font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
       {text}
     </div>
   );

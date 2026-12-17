@@ -38,18 +38,18 @@ export function TxRow({ tx, onOpen }: { tx: TxSummary; onOpen: (id: number) => v
   const sub = [tx.customer_name, tx.category_name, tx.note].filter(Boolean).join(" · ");
   return (
     <button onClick={() => onOpen(tx.id)}
-      className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
-        <Icon name={KIND_ICON[label] ?? "receipt"} size={19} />
+      className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
+        <Icon name={KIND_ICON[label] ?? "receipt"} size={18} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={`truncate text-[15px] leading-5 font-medium ${voided ? "text-slate-500 line-through dark:text-zinc-400" : ""}`}>
+          <span className={`line-clamp-2 min-w-0 text-[14px] leading-[19px] font-medium ${voided ? "text-slate-500 line-through dark:text-zinc-400" : ""}`}>
             {label}{sub ? ` · ${sub}` : ""}
           </span>
           {badge && <SoftBadge tone={voided ? "rose" : "amber"}>{badge}</SoftBadge>}
         </span>
-        <span className="num mt-0.5 block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
+        <span className="num mt-0.5 block truncate text-[11.5px] leading-4 text-slate-500 dark:text-zinc-400">
           {fmtDateTime(tx.created_at)}
         </span>
       </span>
