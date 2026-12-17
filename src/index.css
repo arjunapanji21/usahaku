@@ -1,13 +1,50 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Font lokal dibundel (S12, offline penuh): file di public/fonts/ disediakan
+   jalur A. font-display swap -> teks tampil dengan fallback dulu, tidak
+   menunggu font; tidak ada unduhan dari jaringan. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-600.woff2") format("woff2");
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-800.woff2") format("woff2");
+  font-weight: 800; font-style: normal; font-display: swap;
+}
+
 /* Clean-ui mobile tokens (DESIGN.md §6): slate/zinc neutrals, one emerald accent. */
 @theme {
   --color-accent: #059669;
   --color-accent-strong: #047857;
-  --font-sans: ui-sans-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-system, system-ui, "Segoe UI", Roboto, sans-serif;
 }
+html { font-size: 100%; }
 html, body, #root { height: 100%; }
+/* A11y (S12): cincin fokus keyboard/switch-access selalu terlihat, semua
+   elemen interaktif, terang & gelap. Komponen boleh menimpa warnanya. */
+:focus-visible {
+  outline: 2px solid #047857; /* emerald-700, kontras >=3:1 di putih & slate-50 */
+  outline-offset: 2px;
+}
+.dark :focus-visible { outline-color: #34d399; /* emerald-400 di zinc-900/950 */ }
 body { @apply bg-slate-50 text-[15px] text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
 .num { @apply tabular-nums; }
 
@@ -23,9 +60,9 @@ html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px
 
 @layer components {
 .btn-primary {
-  @apply min-h-11 rounded-xl bg-emerald-600 px-4 font-bold text-white shadow-md
+  @apply min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white shadow-md
     transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
-    focus-visible:outline-emerald-600;
+    focus-visible:outline-emerald-700;
 }
 .btn-outline {
   @apply min-h-11 rounded-xl border border-slate-300 bg-white px-4 font-semibold
@@ -39,9 +76,9 @@ html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px
 /* Forms (Sprint 2+3): 44px targets, 15px text (no iOS zoom), one style. */
 .input {
   @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[15px]
-    text-slate-900 placeholder:text-slate-400 focus:border-emerald-600
+    text-slate-900 placeholder:text-slate-500 focus:border-emerald-600
     focus:outline-2 focus:outline-emerald-600/30
-    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500;
+    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400;
 }
 select.input { @apply appearance-none pr-9; }
 .btn-danger {
