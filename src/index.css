@@ -21,6 +21,7 @@ body { @apply bg-slate-50 text-[15px] text-slate-900 antialiased dark:bg-zinc-95
 html.native .pt-safe { padding-top: max(env(safe-area-inset-top, 0px), 28px); }
 html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px); }
 
+@layer components {
 .btn-primary {
   @apply min-h-11 rounded-xl bg-emerald-600 px-4 font-bold text-white shadow-md
     transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
@@ -34,3 +35,25 @@ html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px
 }
 .card { @apply rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900; }
 .badge { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold; }
+
+/* Forms (Sprint 2+3): 44px targets, 15px text (no iOS zoom), one style. */
+.input {
+  @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[15px]
+    text-slate-900 placeholder:text-slate-400 focus:border-emerald-600
+    focus:outline-2 focus:outline-emerald-600/30
+    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500;
+}
+select.input { @apply appearance-none pr-9; }
+.btn-danger {
+  @apply min-h-11 rounded-xl bg-rose-600 px-4 font-bold text-white shadow-md
+    transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
+    focus-visible:outline-rose-600 disabled:opacity-40 disabled:shadow-none;
+}
+.btn-primary:disabled, .btn-outline:disabled { @apply opacity-40 shadow-none; }
+
+}
+
+/* Bottom sheet entrance: short rise, respects reduced motion. */
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.sheet-up { animation: sheet-up 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .sheet-up { animation: none; } }
