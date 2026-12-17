@@ -5,9 +5,12 @@ HPP, kasir, biaya operasional, laporan keuangan. Input sesederhana mungkin.
 Arah desain terkunci di [DESIGN.md](DESIGN.md) (2026-12-17). Nama UsahaKu masih
 placeholder. Identifier Android `com.lunakeras.usahaku` juga placeholder.
 
-Status: **scaffold**. Struktur, skema, inti ledger, dan shell UI sudah berdiri dan
-teruji sebagian (lihat Verifikasi). Fitur layar masih placeholder berlabel jujur;
-belum ada APK, repo GitHub, atau rilis apa pun.
+Status: **Sprint 1 (shell + paritas visual)** — lihat [PROJECT_PLAN.md](PROJECT_PLAN.md).
+Repo publik: github.com/arjunapanji21/usahaku. CI run #3 sukses menghasilkan APK
+debug (120 MB) yang sudah terinstall di HP Arjuna; temuan visualnya (header
+tertutup status bar, ikon nav, skala tipografi) diperbaiki di Sprint 1.
+Fitur layar masih empty-state berlabel jujur; belum ada APK release bertanda
+tangan atau rilis apa pun.
 
 ## Stack
 
@@ -28,10 +31,10 @@ crates/usahaku-core/       skema SQLite + migrasi + logika ledger + test invaria
   migrations/0001_init.sql
   src/lib.rs
 src-tauri/                 Tauri v2: tauri.conf.json, capabilities minimal, command layer
-src/                       React shell: nav Beranda|Stok|+|Kas|Pengaturan,
-                           urutan Pengaturan terkunci, tema Sistem/Terang/Gelap
+src/                       React feature-sliced: components/ (shell, ikon, ui),
+                           features/ (layar), lib/api.ts adapter + navigation.ts
 scripts/patch-android-signing.py
-.github/workflows/android.yml   build APK + signing + apksigner verify (belum dijalankan)
+.github/workflows/android.yml   build APK debug; signing release + apksigner verify bila secrets ada
 ```
 
 ## Menjalankan
@@ -82,8 +85,9 @@ backup aman wajib sebelum rilis pertama. Belum ada keystore yang dibuat.
 - Versi terpasang: react 19.3.1, vite 6.4.6, typescript 5.9.3, tailwindcss
   4.3.5, @tauri-apps/api 2.13.0, @tauri-apps/cli 2.13.1, tauri crate 2.13.1,
   rusqlite 0.32.1, node v24.22.1, cargo/rustc 1.100.1.
-- TIDAK diklaim: APK terbangun/ter-sign, aplikasi berjalan di HP, OCR/printer/
-  QRIS/sidik jari berfungsi. Semua itu langkah berikutnya.
+- APK debug CI run #3 terbangun dan terinstall di HP Arjuna (2026-12-17);
+  Sprint 1 memperbaiki temuan visualnya, verifikasi HP ulang oleh Arjuna.
+- TIDAK diklaim: APK release ter-sign, OCR/printer/QRIS/sidik jari berfungsi.
 
 ## Celah jujur / langkah berikutnya
 
@@ -95,15 +99,14 @@ backup aman wajib sebelum rilis pertama. Belum ada keystore yang dibuat.
    (skema + guard PIN backup sudah ada). Admin Pemulihan = langkah 4, terpisah.
 4. Font masih system stack; wajib bundel font lokal sebelum rilis offline penuh.
 5. Ikon masih placeholder warna solid; ganti ikon brand final.
-6. `src-tauri/gen/android` belum digenerate (butuh Android SDK); workflow CI
-   meng-generate-nya. Workflow belum pernah dijalankan.
+6. `src-tauri/gen/android` digenerate di CI (tidak di-commit). Keystore release
+   belum dibuat; signing dilewati sampai secrets ada.
 7. Uji wajib sebelum rilis: HP Android kelas bawah, printer 58/80mm, QRIS
    e-wallet/bank + acquirer sungguhan, backup/restore pindah device,
    update + migrasi database, beta lima pedagang.
 
 ## Delivery Gate (anti-slop During)
 
-PASS sebagai scaffold: DESIGN.md terkunci sebelum UI, shell mengikuti struktur
-prototype (nav, urutan Pengaturan, tombol solid, tema Sistem default,
-tabular-nums, target ≥44px), placeholder berlabel "belum dibangun", tidak ada
-angka/fitur palsu yang diklaim selesai. FAIL untuk rilis — memang belum rilis.
+PASS sebagai Sprint 1 shell: safe-area native, ikon lonceng+nav+gear, skala
+tipografi prototype, empty-state jujur, tema terang/gelap terverifikasi preview
+390px. FAIL untuk rilis — fitur inti sprint berikutnya, belum rilis.
