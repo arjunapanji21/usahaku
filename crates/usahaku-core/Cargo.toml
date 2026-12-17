@@ -7,3 +7,11 @@ description = "UsahaKu ledger core: SQLite schema, migrations, invariant-tested 
 [dependencies]
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# S8 kripto standar terawat: hash PIN/kode pemulihan + KDF backup (argon2id),
+# AEAD backup (AES-256-GCM), tanda tangan token pemulihan (Ed25519).
+argon2 = "0.5"
+aes-gcm = "0.10"
+ed25519-dalek = "2"
+rand = "0.8"
+base64 = "0.23"
