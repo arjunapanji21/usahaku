@@ -15,11 +15,11 @@ export function Kpi({ label, value, note }: { label: string; value: string; note
   );
 }
 
-/** Honest empty state: explanation + exactly one CTA. The "belum dibangun"
- *  badge only appears on screens that truly are not built yet. */
-export function EmptyState({ icon, title, body, cta, onCta, notBuilt }: {
+/** Honest empty state: explanation + exactly one CTA. Semua fitur v1 sudah
+ *  dibangun (S12) — tidak ada lagi label placeholder di UI. */
+export function EmptyState({ icon, title, body, cta, onCta }: {
   icon: IconName; title: string; body: string;
-  cta?: string; onCta?: () => void; notBuilt?: boolean;
+  cta?: string; onCta?: () => void;
 }) {
   return (
     <section className="card px-4 py-5 text-center">
@@ -28,11 +28,6 @@ export function EmptyState({ icon, title, body, cta, onCta, notBuilt }: {
       </div>
       <h2 className="mt-2.5 text-[15px] font-semibold">{title}</h2>
       <p className="mx-auto mt-1 max-w-[280px] text-[13px] leading-5 text-slate-500 dark:text-zinc-400">{body}</p>
-      {notBuilt && (
-        <span className="badge mt-3 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400">
-          belum dibangun
-        </span>
-      )}
       {cta && onCta && (
         <button onClick={onCta} className="btn-primary mx-auto mt-3 flex w-full max-w-[280px] items-center justify-center text-[14px]">
           {cta}
@@ -107,7 +102,7 @@ export function MoneyInput({ value, onChange, placeholder, autoFocus }: {
 }) {
   return (
     <span className="relative block">
-      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[14px] font-semibold text-slate-400 dark:text-zinc-500">Rp</span>
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[14px] font-semibold text-slate-500 dark:text-zinc-400">Rp</span>
       <input className="input num pl-10" inputMode="numeric" autoFocus={autoFocus}
         value={value} placeholder={placeholder ?? "0"}
         onChange={(e) => onChange(groupMoneyInput(e.target.value))} />
@@ -145,7 +140,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           className={`min-h-11 truncate rounded-lg px-1 text-[13px] font-semibold transition ${
             value === o.id
               ? "bg-white text-slate-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50"
-              : "text-slate-500 dark:text-zinc-400"}`}>
+              : "text-slate-600 dark:text-zinc-400"}`}>
           {o.label}
         </button>
       ))}

@@ -10,14 +10,16 @@ import { Field, MoneyInput, Segmented, Sheet, SoftBadge, WarnBox } from "./ui";
 /** Shared searchable item picker (DESIGN.md §5): frequently used first,
  *  stock + last price as meta, create-new from an empty result without
  *  leaving the flow. Used by Belanja Manual; Kasir/Produksi reuse it later. */
-export function ItemPicker({ items, onClose, onSelect, onToast }: {
+export function ItemPicker({ items, onClose, onSelect, onToast, title = "Pilih Item" }: {
   items: Item[];
+  title?: string;
   onClose: () => void;
   onSelect: (item: Item) => void;
   onToast: (msg: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const active = useMemo(() => items.filter((i) => i.active), [items]);
   const q = query.trim().toLowerCase();
   const matches = q
@@ -30,6 +32,9 @@ export function ItemPicker({ items, onClose, onSelect, onToast }: {
   const rest = [...matches]
     .filter((i) => !frequent.some((f) => f.id === i.id))
     .sort((a, b) => a.name.localeCompare(b.name, "id"));
+  // S12 katalog besar: render awal dibatasi 60 baris agar sheet tetap ringan
+  // di HP kelas bawah; pencarian menyaring dari seluruh katalog.
+  const restShown = showAll ? rest : rest.slice(0, 60);
   const operational = isOperationalName(query);
 
   const row = (item: Item) => {
@@ -47,19 +52,19 @@ export function ItemPicker({ items, onClose, onSelect, onToast }: {
             {last > 0 && <> · terakhir {rupiah(last)}/{item.unit}</>}
           </span>
         </span>
-        <Icon name="chevronRight" size={18} className="shrink-0 text-slate-400 dark:text-zinc-500" />
+        <Icon name="chevronRight" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
       </button>
     );
   };
   const group = (label: string, list: Item[]) => list.length > 0 && (
     <div key={label}>
-      <p className="px-3.5 pt-3 pb-1 text-[12px] font-bold tracking-wide text-slate-400 uppercase dark:text-zinc-500">{label}</p>
+      <p className="px-3.5 pt-3 pb-1 text-[12px] font-bold tracking-wide text-slate-500 uppercase dark:text-zinc-400">{label}</p>
       <div className="divide-y divide-slate-100 dark:divide-zinc-800">{list.map(row)}</div>
     </div>
   );
 
   return (
-    <Sheet title="Pilih Item" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       {creating ? (
         <CreateItemInline initialName={query.trim()}
           onCancel={() => setCreating(false)}
@@ -68,9 +73,9 @@ export function ItemPicker({ items, onClose, onSelect, onToast }: {
         <>
           <div className="relative">
             <Icon name="search" size={18}
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500 dark:text-zinc-400" />
             <input className="input pl-10" autoFocus value={query} placeholder="Cari nama item…"
-              aria-label="Cari nama item" onChange={(e) => setQuery(e.target.value)} />
+              aria-label="Cari nama item" onChange={(e) => { setQuery(e.target.value); setShowAll(false); }} />
           </div>
           {operational && (
             <div className="mt-3">
@@ -82,7 +87,13 @@ export function ItemPicker({ items, onClose, onSelect, onToast }: {
           )}
           <div className="-mx-4 mt-1">
             {group("Sering dipakai", frequent)}
-            {group(q ? "Hasil pencarian" : frequent.length ? "Semua item" : "Item", rest)}
+            {group(q ? "Hasil pencarian" : frequent.length ? "Semua item" : "Item", restShown)}
+            {rest.length > restShown.length && (
+              <button onClick={() => setShowAll(true)}
+                className="btn-outline mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center text-[13px]">
+                Tampilkan {rest.length - restShown.length} item lainnya
+              </button>
+            )}
             {matches.length === 0 && !operational && (
               <p className="px-4 pt-4 text-center text-[13px] text-slate-500 dark:text-zinc-400">
                 {q ? `Tidak ada item bernama “${query.trim()}”.` : "Belum ada item. Tambahkan item pertamamu."}

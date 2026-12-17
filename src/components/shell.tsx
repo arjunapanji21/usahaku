@@ -5,7 +5,9 @@ import type { Screen, Tab } from "../lib/navigation";
  *  (.pt-safe/.pb-safe): Tauri Android WebView is edge-to-edge and may report
  *  env(safe-area-inset-*) as 0, so native gets a status-bar-sized floor. */
 
-export function Header({ subtitle, onBell }: { subtitle: string; onBell: () => void }) {
+export function Header({ subtitle, onBell, unreadCount = 0 }: {
+  subtitle: string; onBell: () => void; unreadCount?: number;
+}) {
   return (
     <header className="pt-safe shrink-0 border-b border-slate-200 bg-white/95 dark:border-zinc-800 dark:bg-zinc-950/95">
       <div className="flex h-[52px] items-center justify-between gap-3 px-4">
@@ -13,10 +15,15 @@ export function Header({ subtitle, onBell }: { subtitle: string; onBell: () => v
           <p className="truncate text-[17px] leading-5 font-bold tracking-tight">UsahaKu</p>
           <p className="truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">{subtitle}</p>
         </div>
-        <button onClick={onBell} aria-label="Notifikasi"
+        <button onClick={onBell}
+          aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : "Notifikasi"}
           className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-600 dark:text-zinc-300 dark:active:bg-zinc-800">
           <Icon name="bell" size={22} />
-          <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-zinc-950" aria-hidden />
+          {unreadCount > 0 && (
+            <span className="num absolute top-0.5 right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-zinc-950" aria-hidden>
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </button>
       </div>
     </header>
@@ -58,7 +65,7 @@ export function BottomNav({ tab, onGo, onPlus }: {
 
 export const PLUS_ACTIONS: { id: Screen; label: string; hint: string; icon: IconName }[] = [
   { id: "kasir", label: "Kasir", hint: "Jual menu, bayar tunai/QRIS/bon", icon: "cart" },
-  { id: "foto-struk", label: "Foto Struk Belanja", hint: "Foto struk, stok bertambah", icon: "camera" },
+  { id: "foto-struk", label: "Foto Struk Belanja", hint: "Foto struk, cek bacaan, stok bertambah", icon: "camera" },
   { id: "belanja-manual", label: "Belanja Manual", hint: "Catat belanja tanpa struk", icon: "clipboard" },
   { id: "produksi", label: "Produksi", hint: "Bahan terpakai, HPP otomatis", icon: "factory" },
 ];
@@ -77,9 +84,9 @@ export function PlusSheet({ onGo, onClose }: { onGo: (s: Screen) => void; onClos
                 ? "btn-primary flex w-full items-center gap-3 text-left"
                 : "btn-outline flex w-full items-center gap-3 text-left"}>
               <Icon name={a.icon} size={22} className="shrink-0" />
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] leading-5 font-bold">{a.label}</span>
-                <span className="block truncate text-[12px] leading-4 font-normal opacity-80">{a.hint}</span>
+                <span className="block truncate text-[12px] leading-4 font-normal">{a.hint}</span>
               </span>
             </button>
           ))}
