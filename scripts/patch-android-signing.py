@@ -12,7 +12,12 @@ gradle = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
 if not gradle.exists():
     sys.exit(f"not found: {gradle} (run `npm run tauri android init` first)")
 text = gradle.read_text()
-if "keystore.properties" in text:
+# Idempoten per-bagian: patch parsial (signingConfigs masuk tapi build type
+# release belum menunjuknya, atau sebaliknya) harus dilengkapi, bukan
+# dianggap selesai — kalau tidak, release APK diam-diam tidak bertanda tangan.
+has_props = "keystore.properties" in text
+has_signing_config = 'signingConfigs.getByName("release")' in text
+if has_props and has_signing_config:
     print("already patched"); sys.exit(0)
 
 header = '''import java.io.FileInputStream
@@ -35,12 +40,16 @@ signing = '''
         }
     }
 '''
-if "android {" not in text:
-    sys.exit("unexpected build.gradle.kts: no android block")
-text = header + text
-text = text.replace("android {", "android {" + signing, 1)
+if not has_props:
+    if "android {" not in text:
+        sys.exit("unexpected build.gradle.kts: no android block")
+    text = header + text
+    text = text.replace("android {", "android {" + signing, 1)
 # point the release build type at the signing config
-if 'getByName("release")' in text and "signingConfig" not in text:
+if not has_signing_config:
+    if 'getByName("release") {' not in text:
+        sys.exit('unexpected build.gradle.kts: no getByName("release") build type '
+                 "(release signing would silently not apply)")
     text = text.replace('getByName("release") {',
                         'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")', 1)
 gradle.write_text(text)
