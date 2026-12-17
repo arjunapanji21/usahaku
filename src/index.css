@@ -8,8 +8,19 @@
   --font-sans: ui-sans-system, system-ui, "Segoe UI", Roboto, sans-serif;
 }
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
+body { @apply bg-slate-50 text-[15px] text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50; }
 .num { @apply tabular-nums; }
+
+/* Safe-area (Sprint 1): Tauri Android WebView renders edge-to-edge under the
+   status bar and may report env(safe-area-inset-*) as 0 (seen on Arjuna's
+   phone: header colliding with clock/status icons). Native therefore gets a
+   status-bar-sized floor (28px top / 8px bottom); real insets win when larger.
+   Browser preview keeps pure env() so it stays true to the prototype frame. */
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+html.native .pt-safe { padding-top: max(env(safe-area-inset-top, 0px), 28px); }
+html.native .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px); }
+
 .btn-primary {
   @apply min-h-11 rounded-xl bg-emerald-600 px-4 font-bold text-white shadow-md
     transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2
@@ -22,4 +33,4 @@ body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-
     dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
 }
 .card { @apply rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900; }
-.badge { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold; }
+.badge { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold; }
