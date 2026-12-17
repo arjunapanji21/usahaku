@@ -25,19 +25,67 @@ impl From<rusqlite::Error> for Error {
 }
 fn invalid<T>(m: &str) -> Result<T> { Err(Error::Invalid(m.into())) }
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_init.sql"),
+    include_str!("../migrations/0002_indexes.sql"),
+];
 
 pub struct Db(pub Connection);
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct Item {
-    pub id: i64, pub name: String, pub kind: String, pub unit: String,
-    pub sell_price_rupiah: i64, pub avg_cost_rupiah: i64, pub stock_milli: i64,
+pub struct Profile {
+    pub owner_name: String, pub store_name: String, pub business_type: String,
+    pub opening_cash_rupiah: i64, pub exists: bool,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TrendDay { pub date: String, pub total_rupiah: i64 }
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TxSummary {
+    pub id: i64, pub kind: String, pub total_rupiah: i64, pub status: String,
+    pub note: Option<String>, pub created_at: String,
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Dashboard {
     pub saldo_rupiah: i64, pub laba_bersih_rupiah: i64,
     pub piutang_rupiah: i64, pub hutang_rupiah: i64, pub item_count: i64,
+    pub penjualan_hari_ini_rupiah: i64, pub low_stock_count: i64,
+    pub trend7: Vec<TrendDay>, pub recent: Vec<TxSummary>,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ItemUnit { pub unit_name: String, pub factor_milli: i64 }
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Item {
+    pub id: i64, pub name: String, pub kind: String, pub unit: String,
+    pub sell_price_rupiah: i64, pub avg_cost_rupiah: i64, pub stock_milli: i64,
+    pub min_stock_milli: i64, pub active: bool,
+    /// Last purchase price per whole usage unit; 0 if never purchased.
+    pub last_buy_price_rupiah: i64,
+    /// Purchase/sale line count, for "sering dipakai" ordering in pickers.
+    pub usage_count: i64,
+    pub units: Vec<ItemUnit>,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PurchaseLine {
+    pub item_id: i64, pub qty_milli: i64, pub total_cost_rupiah: i64,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TxLine {
+    pub item_id: i64, pub item_name: String, pub unit: String,
+    pub qty_milli: i64, pub unit_price_rupiah: i64,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TxDetail {
+    pub id: i64, pub kind: String, pub total_rupiah: i64, pub status: String,
+    pub note: Option<String>, pub void_reason: Option<String>, pub created_at: String,
+    pub lines: Vec<TxLine>, pub payments: Vec<Payment>,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct StockMove {
+    pub id: i64, pub delta_milli: i64, pub avg_cost_rupiah: i64,
+    pub reason: Option<String>, pub transaction_id: Option<i64>,
+    pub created_at: String,
+    /// Running stock balance (milli-units) after this entry.
+    pub balance_milli: i64,
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SaleLine { pub item_id: i64, pub qty_milli: i64, pub unit_price_rupiah: i64 }
@@ -101,10 +149,15 @@ impl Db {
             params![name, kind, unit, sell_price])?;
         Ok(self.0.last_insert_rowid())
     }
+    /// Upsert a purchase-unit conversion (e.g. karung = 25000 milli-kg).
     pub fn add_item_unit(&self, item: i64, unit_name: &str, factor_milli: i64) -> Result<()> {
+        if unit_name.trim().is_empty() { return invalid("nama satuan beli wajib diisi"); }
+        if factor_milli <= 0 { return invalid("konversi satuan harus lebih dari nol"); }
+        if !self.item_exists(item)? { return invalid("item tidak ditemukan"); }
         self.0.execute(
-            "INSERT INTO item_units(item_id,unit_name,factor_milli) VALUES(?1,?2,?3)",
-            params![item, unit_name, factor_milli])?;
+            "INSERT INTO item_units(item_id,unit_name,factor_milli) VALUES(?1,?2,?3)
+             ON CONFLICT(item_id,unit_name) DO UPDATE SET factor_milli=?3",
+            params![item, unit_name.trim(), factor_milli])?;
         Ok(())
     }
     pub fn stock_milli(&self, item: i64) -> Result<i64> {
@@ -132,24 +185,41 @@ impl Db {
         let q = |sql: &str| -> Result<i64> {
             Ok(self.0.query_row(sql, [], |r| r.get(0))?)
         };
+        // created_at is UTC (datetime('now')); bucket by local date consistently.
+        let penjualan_hari_ini = q(
+            "SELECT COALESCE(SUM(total_rupiah),0) FROM transactions
+             WHERE kind='penjualan' AND status='posted'
+               AND date(created_at,'localtime') = date('now','localtime')")?;
+        let mut stmt = self.0.prepare(
+            "WITH RECURSIVE days(d) AS (
+               SELECT date('now','localtime','-6 days')
+               UNION ALL SELECT date(d,'+1 day') FROM days
+               WHERE d < date('now','localtime'))
+             SELECT d, COALESCE((SELECT SUM(total_rupiah) FROM transactions
+               WHERE kind='penjualan' AND status='posted'
+                 AND date(created_at,'localtime') = days.d),0)
+             FROM days ORDER BY d")?;
+        let trend7: Vec<TrendDay> = stmt.query_map([], |r| Ok(TrendDay {
+            date: r.get(0)?, total_rupiah: r.get(1)?,
+        }))?.collect::<std::result::Result<_, _>>()?;
+        drop(stmt);
+        // Recent activity: all kinds except internal void-reversal entries;
+        // voided originals stay visible with their status.
+        let recent = self.tx_summaries("kind <> 'void'", 10)?;
         Ok(Dashboard {
             saldo_rupiah: self.saldo()?,
             laba_bersih_rupiah: self.laba_bersih()?,
             piutang_rupiah: q("SELECT COALESCE(SUM(remaining_rupiah),0) FROM receivables WHERE status='open'")?,
             hutang_rupiah: q("SELECT COALESCE(SUM(remaining_rupiah),0) FROM payables WHERE status='open'")?,
             item_count: q("SELECT COUNT(*) FROM items WHERE active=1")?,
+            penjualan_hari_ini_rupiah: penjualan_hari_ini,
+            low_stock_count: self.low_stock_count()?,
+            trend7,
+            recent,
         })
     }
-    pub fn list_items(&self) -> Result<Vec<Item>> {
-        let mut stmt = self.0.prepare(
-            "SELECT i.id,i.name,i.kind,i.unit,i.sell_price_rupiah,i.avg_cost_rupiah,
-                    COALESCE((SELECT SUM(delta_milli) FROM stock_ledger WHERE item_id=i.id),0)
-             FROM items i WHERE i.active=1 ORDER BY i.name")?;
-        let rows = stmt.query_map([], |r| Ok(Item {
-            id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, unit: r.get(3)?,
-            sell_price_rupiah: r.get(4)?, avg_cost_rupiah: r.get(5)?, stock_milli: r.get(6)?,
-        }))?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    pub fn list_items(&self, include_inactive: bool) -> Result<Vec<Item>> {
+        self.query_items(if include_inactive { "1=1" } else { "i.active=1" }, "i.name")
     }
 
     /// Purchase into stock. `pay_later` creates a payable and leaves saldo untouched.
@@ -163,10 +233,7 @@ impl Db {
         let old_qty = self.stock_milli(item)?;
         let old_avg: i64 = self.0.query_row(
             "SELECT avg_cost_rupiah FROM items WHERE id=?1", [item], |r| r.get(0))?;
-        // weighted average in milli-units to avoid float
-        let new_avg = if old_qty + qty_milli > 0 {
-            (old_qty * old_avg + total_cost * 1000) / (old_qty + qty_milli)
-        } else { 0 };
+        let new_avg = moving_avg(old_qty, old_avg, qty_milli, total_cost);
         self.0.execute("UPDATE items SET avg_cost_rupiah=?1 WHERE id=?2", params![new_avg, item])?;
         self.stock_move(item, qty_milli, new_avg, tx, "belanja")?;
         self.0.execute(
@@ -392,13 +459,18 @@ impl Db {
         Ok(physical - expected)
     }
 
+    /// Create or edit the store profile. Opening cash is recorded exactly
+    /// once (idempotency key "opening-cash") at first creation; later edits
+    /// never change saldo, whatever opening_cash they pass.
     pub fn set_profile(&self, owner: &str, store: &str, business_type: &str, opening_cash: i64) -> Result<()> {
+        if opening_cash < 0 { return invalid("kas awal tidak boleh negatif"); }
+        let existed = self.get_profile()?.exists;
         self.0.execute(
             "INSERT INTO profile(id,owner_name,store_name,business_type,opening_cash_rupiah)
              VALUES(1,?1,?2,?3,?4)
              ON CONFLICT(id) DO UPDATE SET owner_name=?1,store_name=?2,business_type=?3",
             params![owner, store, business_type, opening_cash])?;
-        if opening_cash != 0 && self.saldo()? == 0 {
+        if !existed && opening_cash != 0 && self.tx_id_by_key("opening-cash")?.is_none() {
             let tx = self.new_tx("modal", opening_cash, 0, Some("opening-cash"))?;
             self.cash(opening_cash, tx, "kas awal")?;
         }
@@ -413,6 +485,400 @@ impl Db {
     pub fn get_setting(&self, key: &str) -> Result<Option<String>> {
         Ok(self.0.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0))
             .optional()?)
+    }
+}
+
+/// Moving-average cost per whole usage unit, integer math in milli-units.
+/// Stock at/below zero restarts the average from this purchase alone, so a
+/// restock after selling out never inherits a stale (or negative) average.
+fn moving_avg(old_qty_milli: i64, old_avg: i64, qty_milli: i64, total_cost: i64) -> i64 {
+    if qty_milli <= 0 { return old_avg; }
+    if old_qty_milli <= 0 { return total_cost * 1000 / qty_milli; }
+    (old_qty_milli * old_avg + total_cost * 1000) / (old_qty_milli + qty_milli)
+}
+
+/// Satu biaya satu pintu: gas/listrik are operational expenses in Kas,
+/// never stock items. Matches "gas" as a word (not inside e.g. "Bagas")
+/// and "listrik" anywhere (covers "token listrik").
+fn is_operational_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    if lower.contains("listrik") { return true; }
+    lower.split(|c: char| !c.is_alphanumeric()).any(|w| w == "gas")
+}
+const OPERATIONAL_MSG: &str =
+    "Gas/listrik adalah biaya operasional, bukan stok — catat lewat Kas (Catat Biaya)";
+
+const STOCK_EXPR: &str =
+    "COALESCE((SELECT SUM(delta_milli) FROM stock_ledger WHERE item_id=i.id),0)";
+/// Low stock: at/below the per-item threshold (when set), or out of stock.
+fn low_stock_where() -> String {
+    format!("i.active=1 AND ((i.min_stock_milli > 0 AND {STOCK_EXPR} <= i.min_stock_milli)
+                              OR {STOCK_EXPR} <= 0)")
+}
+
+impl Db {
+    /// Run `f` inside a SAVEPOINT so multi-row writes are atomic even though
+    /// methods take &self (rusqlite transaction() needs &mut Connection).
+    fn atomic<T>(&self, f: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        self.0.execute_batch("SAVEPOINT usahaku_sp")?;
+        match f(self) {
+            Ok(v) => { self.0.execute_batch("RELEASE usahaku_sp")?; Ok(v) }
+            Err(e) => {
+                let _ = self.0.execute_batch(
+                    "ROLLBACK TO usahaku_sp; RELEASE usahaku_sp");
+                Err(e)
+            }
+        }
+    }
+    fn item_exists(&self, item: i64) -> Result<bool> {
+        Ok(self.0.query_row("SELECT 1 FROM items WHERE id=?1", [item], |_| Ok(()))
+            .optional()?.is_some())
+    }
+    fn validate_item_fields(&self, name: &str, kind: &str, unit: &str,
+                            sell_price: i64, min_stock_milli: i64) -> Result<()> {
+        if name.trim().is_empty() { return invalid("nama item wajib diisi"); }
+        if is_operational_name(name) { return invalid(OPERATIONAL_MSG); }
+        if !matches!(kind, "bahan" | "kemasan" | "menu" | "produk") {
+            return invalid("jenis item tidak dikenal");
+        }
+        if unit.trim().is_empty() { return invalid("satuan pakai wajib diisi"); }
+        if sell_price < 0 { return invalid("harga jual tidak boleh negatif"); }
+        if min_stock_milli < 0 { return invalid("stok minimum tidak boleh negatif"); }
+        Ok(())
+    }
+    fn query_items(&self, where_clause: &str, order: &str) -> Result<Vec<Item>> {
+        let sql = format!(
+            "SELECT i.id,i.name,i.kind,i.unit,i.sell_price_rupiah,i.avg_cost_rupiah,
+                    {STOCK_EXPR}, i.min_stock_milli, i.active,
+                    COALESCE((SELECT tl.unit_price_rupiah FROM transaction_lines tl
+                              JOIN transactions t ON t.id=tl.transaction_id
+                              WHERE tl.item_id=i.id AND t.kind='belanja'
+                                AND t.status='posted'
+                              ORDER BY tl.id DESC LIMIT 1),0),
+                    (SELECT COUNT(*) FROM transaction_lines tl
+                     JOIN transactions t ON t.id=tl.transaction_id
+                     WHERE tl.item_id=i.id AND t.kind IN ('belanja','penjualan')
+                       AND t.status='posted')
+             FROM items i WHERE {where_clause} ORDER BY {order}");
+        let mut stmt = self.0.prepare(&sql)?;
+        let mut items: Vec<Item> = stmt.query_map([], |r| Ok(Item {
+            id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, unit: r.get(3)?,
+            sell_price_rupiah: r.get(4)?, avg_cost_rupiah: r.get(5)?,
+            stock_milli: r.get(6)?, min_stock_milli: r.get(7)?,
+            active: r.get::<_, i64>(8)? != 0,
+            last_buy_price_rupiah: r.get(9)?, usage_count: r.get(10)?,
+            units: Vec::new(),
+        }))?.collect::<std::result::Result<_, _>>()?;
+        drop(stmt);
+        for item in &mut items {
+            let mut stmt = self.0.prepare(
+                "SELECT unit_name,factor_milli FROM item_units
+                 WHERE item_id=?1 ORDER BY unit_name")?;
+            item.units = stmt.query_map([item.id], |r| Ok(ItemUnit {
+                unit_name: r.get(0)?, factor_milli: r.get(1)?,
+            }))?.collect::<std::result::Result<_, _>>()?;
+        }
+        Ok(items)
+    }
+    fn low_stock_count(&self) -> Result<i64> {
+        Ok(self.0.query_row(
+            &format!("SELECT COUNT(*) FROM items i WHERE {}", low_stock_where()),
+            [], |r| r.get(0))?)
+    }
+    fn tx_summaries(&self, where_clause: &str, limit: i64) -> Result<Vec<TxSummary>> {
+        let mut stmt = self.0.prepare(&format!(
+            "SELECT id,kind,total_rupiah,status,note,created_at FROM transactions
+             WHERE {where_clause} ORDER BY id DESC LIMIT {limit}"))?;
+        let rows = stmt.query_map([], |r| Ok(TxSummary {
+            id: r.get(0)?, kind: r.get(1)?, total_rupiah: r.get(2)?,
+            status: r.get(3)?, note: r.get(4)?, created_at: r.get(5)?,
+        }))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn get_profile(&self) -> Result<Profile> {
+        let row = self.0.query_row(
+            "SELECT owner_name,store_name,business_type,opening_cash_rupiah
+             FROM profile WHERE id=1", [],
+            |r| Ok(Profile {
+                owner_name: r.get(0)?, store_name: r.get(1)?,
+                business_type: r.get(2)?, opening_cash_rupiah: r.get(3)?,
+                exists: true,
+            })).optional()?;
+        Ok(row.unwrap_or(Profile {
+            owner_name: String::new(), store_name: String::new(),
+            business_type: String::new(), opening_cash_rupiah: 0, exists: false,
+        }))
+    }
+
+    /// Create an item; opening stock is a ledger entry (penyesuaian
+    /// "Stok awal"), never a directly edited number, and does not touch kas.
+    /// `opening_cost_rupiah` is the total cost of the opening stock.
+    pub fn create_item_full(&self, name: &str, kind: &str, unit: &str,
+                            sell_price_rupiah: i64, min_stock_milli: i64,
+                            opening_stock_milli: i64, opening_cost_rupiah: i64)
+        -> Result<i64> {
+        self.validate_item_fields(name, kind, unit, sell_price_rupiah, min_stock_milli)?;
+        if opening_stock_milli < 0 { return invalid("stok awal tidak boleh negatif"); }
+        if opening_cost_rupiah < 0 { return invalid("nilai stok awal tidak boleh negatif"); }
+        let dup: bool = self.0.query_row(
+            "SELECT 1 FROM items WHERE name=?1 AND kind=?2",
+            params![name.trim(), kind], |_| Ok(())).optional()?.is_some();
+        if dup { return invalid("item dengan nama dan jenis itu sudah ada"); }
+        self.atomic(|d| {
+            let avg = if opening_stock_milli > 0 {
+                opening_cost_rupiah * 1000 / opening_stock_milli
+            } else { 0 };
+            d.0.execute(
+                "INSERT INTO items(name,kind,unit,sell_price_rupiah,min_stock_milli,avg_cost_rupiah)
+                 VALUES(?1,?2,?3,?4,?5,?6)",
+                params![name.trim(), kind, unit.trim(), sell_price_rupiah,
+                        min_stock_milli, avg])?;
+            let id = d.0.last_insert_rowid();
+            if opening_stock_milli > 0 {
+                let tx = d.new_tx("penyesuaian", opening_cost_rupiah, 0, None)?;
+                d.0.execute("UPDATE transactions SET note='Stok awal' WHERE id=?1", [tx])?;
+                d.stock_move(id, opening_stock_milli, avg, tx, "Stok awal")?;
+                d.0.execute(
+                    "INSERT INTO transaction_lines(transaction_id,item_id,qty_milli,unit_price_rupiah)
+                     VALUES(?1,?2,?3,?4)", params![tx, id, opening_stock_milli, avg])?;
+            }
+            Ok(id)
+        })
+    }
+
+    /// Edit item master data only; stock and average cost are untouched.
+    pub fn update_item(&self, id: i64, name: &str, kind: &str, unit: &str,
+                       sell_price_rupiah: i64, min_stock_milli: i64) -> Result<()> {
+        self.validate_item_fields(name, kind, unit, sell_price_rupiah, min_stock_milli)?;
+        let dup: bool = self.0.query_row(
+            "SELECT 1 FROM items WHERE name=?1 AND kind=?2 AND id<>?3",
+            params![name.trim(), kind, id], |_| Ok(())).optional()?.is_some();
+        if dup { return invalid("item dengan nama dan jenis itu sudah ada"); }
+        let n = self.0.execute(
+            "UPDATE items SET name=?1,kind=?2,unit=?3,sell_price_rupiah=?4,min_stock_milli=?5
+             WHERE id=?6",
+            params![name.trim(), kind, unit.trim(), sell_price_rupiah, min_stock_milli, id])?;
+        if n == 0 { return invalid("item tidak ditemukan"); }
+        Ok(())
+    }
+
+    pub fn set_item_active(&self, id: i64, active: bool) -> Result<()> {
+        let n = self.0.execute(
+            "UPDATE items SET active=?1 WHERE id=?2", params![active as i64, id])?;
+        if n == 0 { return invalid("item tidak ditemukan"); }
+        Ok(())
+    }
+
+    /// One atomic multi-line purchase. Every line is validated before any
+    /// write; the whole purchase runs in a savepoint. Quantities are already
+    /// in usage units (milli) — unit conversion happens before this call.
+    /// Cash reduces saldo by the total; pay_later creates one payable for the
+    /// total and leaves saldo untouched. Supplier is created/linked by name.
+    pub fn purchase_multi(&self, lines: &[PurchaseLine], pay_later: bool,
+                          supplier_name: Option<&str>, note: Option<&str>,
+                          key: Option<&str>) -> Result<i64> {
+        if let Some(k) = key { if let Some(id) = self.tx_id_by_key(k)? { return Ok(id); } }
+        if lines.is_empty() { return invalid("belanja harus punya minimal satu baris"); }
+        for l in lines {
+            if l.qty_milli <= 0 { return invalid("qty belanja harus lebih dari nol"); }
+            if l.total_cost_rupiah < 0 { return invalid("harga belanja tidak boleh negatif"); }
+            let row = self.0.query_row(
+                "SELECT name,active FROM items WHERE id=?1", [l.item_id],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).optional()?;
+            let (name, active) = match row {
+                Some(v) => v,
+                None => return invalid("item belanja tidak ditemukan"),
+            };
+            if is_operational_name(&name) { return invalid(OPERATIONAL_MSG); }
+            if active == 0 { return invalid("item nonaktif tidak bisa dibelanjakan"); }
+        }
+        let total: i64 = lines.iter().map(|l| l.total_cost_rupiah).sum();
+        self.atomic(|d| {
+            let supplier = match supplier_name.map(str::trim) {
+                Some(name) if !name.is_empty() => {
+                    let existing = d.0.query_row(
+                        "SELECT id FROM suppliers WHERE name=?1 COLLATE NOCASE",
+                        [name], |r| r.get::<_, i64>(0)).optional()?;
+                    Some(match existing {
+                        Some(id) => id,
+                        None => {
+                            d.0.execute("INSERT INTO suppliers(name) VALUES(?1)", [name])?;
+                            d.0.last_insert_rowid()
+                        }
+                    })
+                }
+                _ => None,
+            };
+            let tx = d.new_tx("belanja", total, 0, key)?;
+            d.0.execute(
+                "UPDATE transactions SET supplier_id=?1, note=?2 WHERE id=?3",
+                params![supplier, note, tx])?;
+            for l in lines {
+                let old_qty = d.stock_milli(l.item_id)?;
+                let old_avg: i64 = d.0.query_row(
+                    "SELECT avg_cost_rupiah FROM items WHERE id=?1",
+                    [l.item_id], |r| r.get(0))?;
+                let new_avg = moving_avg(old_qty, old_avg, l.qty_milli, l.total_cost_rupiah);
+                d.0.execute("UPDATE items SET avg_cost_rupiah=?1 WHERE id=?2",
+                            params![new_avg, l.item_id])?;
+                d.stock_move(l.item_id, l.qty_milli, new_avg, tx, "belanja")?;
+                d.0.execute(
+                    "INSERT INTO transaction_lines(transaction_id,item_id,qty_milli,unit_price_rupiah)
+                     VALUES(?1,?2,?3,?4)",
+                    params![tx, l.item_id, l.qty_milli,
+                            l.total_cost_rupiah * 1000 / l.qty_milli])?;
+            }
+            if pay_later {
+                d.0.execute(
+                    "INSERT INTO payments(transaction_id,method,amount_rupiah)
+                     VALUES(?1,'hutang',?2)", params![tx, total])?;
+                d.0.execute(
+                    "INSERT INTO payables(supplier_id,transaction_id,amount_rupiah,remaining_rupiah)
+                     VALUES(?1,?2,?3,?3)", params![supplier, tx, total])?;
+            } else {
+                d.0.execute(
+                    "INSERT INTO payments(transaction_id,method,amount_rupiah)
+                     VALUES(?1,'tunai',?2)", params![tx, total])?;
+                d.cash(-total, tx, "belanja")?;
+            }
+            Ok(tx)
+        })
+    }
+
+    pub fn list_transactions(&self, kind: Option<&str>) -> Result<Vec<TxSummary>> {
+        match kind {
+            None => self.tx_summaries("1=1", 100),
+            Some(k) => {
+                if !matches!(k, "belanja" | "produksi" | "penjualan" | "biaya"
+                    | "pendapatan" | "prive" | "modal" | "retur" | "dp"
+                    | "penyesuaian" | "void" | "pelunasan") {
+                    return invalid("jenis transaksi tidak dikenal");
+                }
+                // k is from the whitelist above, safe to inline.
+                self.tx_summaries(&format!("kind='{k}'"), 100)
+            }
+        }
+    }
+
+    pub fn get_transaction(&self, id: i64) -> Result<TxDetail> {
+        let mut detail = self.0.query_row(
+            "SELECT id,kind,total_rupiah,status,note,void_reason,created_at
+             FROM transactions WHERE id=?1", [id],
+            |r| Ok(TxDetail {
+                id: r.get(0)?, kind: r.get(1)?, total_rupiah: r.get(2)?,
+                status: r.get(3)?, note: r.get(4)?, void_reason: r.get(5)?,
+                created_at: r.get(6)?, lines: Vec::new(), payments: Vec::new(),
+            })).optional()?
+            .ok_or_else(|| Error::Invalid("transaksi tidak ditemukan".into()))?;
+        // Void entries carry the reason on the reversal row; surface it on
+        // the voided original too.
+        if detail.void_reason.is_none() && detail.status == "voided" {
+            detail.void_reason = self.0.query_row(
+                "SELECT void_reason FROM transactions
+                 WHERE ref_transaction_id=?1 AND kind='void' ORDER BY id DESC LIMIT 1",
+                [id], |r| r.get(0)).optional()?.flatten();
+        }
+        let mut stmt = self.0.prepare(
+            "SELECT tl.item_id,i.name,i.unit,tl.qty_milli,tl.unit_price_rupiah
+             FROM transaction_lines tl JOIN items i ON i.id=tl.item_id
+             WHERE tl.transaction_id=?1 ORDER BY tl.id")?;
+        detail.lines = stmt.query_map([id], |r| Ok(TxLine {
+            item_id: r.get(0)?, item_name: r.get(1)?, unit: r.get(2)?,
+            qty_milli: r.get(3)?, unit_price_rupiah: r.get(4)?,
+        }))?.collect::<std::result::Result<_, _>>()?;
+        drop(stmt);
+        let mut stmt = self.0.prepare(
+            "SELECT method,amount_rupiah FROM payments
+             WHERE transaction_id=?1 ORDER BY id")?;
+        detail.payments = stmt.query_map([id], |r| Ok(Payment {
+            method: r.get(0)?, amount_rupiah: r.get(1)?,
+        }))?.collect::<std::result::Result<_, _>>()?;
+        Ok(detail)
+    }
+
+    /// Stock opname: record the physical count as a reasoned adjustment.
+    /// Difference = physical - ledger stock; kas and average cost unchanged.
+    pub fn opname(&self, item_id: i64, physical_milli: i64, reason: &str) -> Result<i64> {
+        if reason.trim().is_empty() { return invalid("opname wajib beralasan"); }
+        if physical_milli < 0 { return invalid("stok fisik tidak boleh negatif"); }
+        if !self.item_exists(item_id)? { return invalid("item tidak ditemukan"); }
+        self.atomic(|d| {
+            let delta = physical_milli - d.stock_milli(item_id)?;
+            let avg: i64 = d.0.query_row(
+                "SELECT avg_cost_rupiah FROM items WHERE id=?1", [item_id], |r| r.get(0))?;
+            let tx = d.new_tx("penyesuaian", 0, 0, None)?;
+            d.0.execute("UPDATE transactions SET note=?1 WHERE id=?2",
+                        params![reason.trim(), tx])?;
+            d.stock_move(item_id, delta, avg, tx, reason.trim())?;
+            d.0.execute(
+                "INSERT INTO transaction_lines(transaction_id,item_id,qty_milli,unit_price_rupiah)
+                 VALUES(?1,?2,?3,?4)", params![tx, item_id, delta, avg])?;
+            Ok(tx)
+        })
+    }
+
+    /// Stock ledger for one item, newest first, with running balance.
+    pub fn item_history(&self, item_id: i64) -> Result<Vec<StockMove>> {
+        if !self.item_exists(item_id)? { return invalid("item tidak ditemukan"); }
+        let mut stmt = self.0.prepare(
+            "SELECT id,delta_milli,avg_cost_rupiah,reason,transaction_id,created_at
+             FROM stock_ledger WHERE item_id=?1 ORDER BY id ASC")?;
+        let rows: Vec<StockMove> = stmt.query_map([item_id], |r| Ok(StockMove {
+            id: r.get(0)?, delta_milli: r.get(1)?, avg_cost_rupiah: r.get(2)?,
+            reason: r.get(3)?, transaction_id: r.get(4)?, created_at: r.get(5)?,
+            balance_milli: 0,
+        }))?.collect::<std::result::Result<_, _>>()?;
+        drop(stmt);
+        let mut balance = 0i64;
+        let mut out: Vec<StockMove> = rows.into_iter().map(|mut m| {
+            balance += m.delta_milli;
+            m.balance_milli = balance;
+            m
+        }).collect();
+        out.reverse();
+        Ok(out)
+    }
+
+    /// Active items at/below their minimum (or out of stock), lowest first.
+    pub fn shopping_list(&self) -> Result<Vec<Item>> {
+        self.query_items(&low_stock_where(), &format!("{STOCK_EXPR} ASC, i.name"))
+    }
+
+    /// Wipe all business data (profile, items, transactions, ledgers, auth)
+    /// while keeping schema, settings (theme etc.) and seed categories.
+    /// For resetting sample data back to onboarding.
+    pub fn reset_all_data(&self) -> Result<()> {
+        self.atomic(|d| {
+            d.0.execute_batch(
+                "UPDATE transactions SET ref_transaction_id=NULL, customer_id=NULL,
+                        supplier_id=NULL, category_id=NULL;
+                 DELETE FROM payments;
+                 DELETE FROM transaction_lines;
+                 DELETE FROM stock_ledger;
+                 DELETE FROM cash_ledger;
+                 DELETE FROM receivables;
+                 DELETE FROM payables;
+                 DELETE FROM cash_closings;
+                 DELETE FROM print_queue;
+                 DELETE FROM receipt_photos;
+                 DELETE FROM backups;
+                 DELETE FROM notifications;
+                 DELETE FROM audit_log;
+                 DELETE FROM transactions;
+                 DELETE FROM item_units;
+                 DELETE FROM item_aliases;
+                 DELETE FROM menu_variants;
+                 DELETE FROM package_items;
+                 DELETE FROM packages;
+                 DELETE FROM items;
+                 DELETE FROM customers;
+                 DELETE FROM suppliers;
+                 DELETE FROM profile;
+                 DELETE FROM auth;
+                 DELETE FROM recovery_requests;")?;
+            Ok(())
+        })
     }
 }
 
@@ -558,5 +1024,235 @@ mod tests {
         let d = db();
         d.modal(791_000, None).unwrap();
         assert_eq!(d.close_cash("2026-12-17", 786_000, "selisih").unwrap(), -5_000);
+    }
+
+    fn pline(item_id: i64, qty_milli: i64, total_cost_rupiah: i64) -> PurchaseLine {
+        PurchaseLine { item_id, qty_milli, total_cost_rupiah }
+    }
+
+    #[test]
+    fn profile_exists_and_edit_never_changes_kas() {
+        let d = db();
+        assert!(!d.get_profile().unwrap().exists);
+        d.set_profile("Arjuna", "Warung Berkah", "kuliner", 500_000).unwrap();
+        let p = d.get_profile().unwrap();
+        assert!(p.exists && p.store_name == "Warung Berkah");
+        assert_eq!(p.opening_cash_rupiah, 500_000);
+        assert_eq!(d.saldo().unwrap(), 500_000);
+        // Edit with a different opening cash: saldo and stored opening stay.
+        d.set_profile("Arjuna", "Warung Berkah 2", "kuliner", 999_000).unwrap();
+        assert_eq!(d.saldo().unwrap(), 500_000, "edit profil tidak mengubah kas");
+        assert_eq!(d.get_profile().unwrap().opening_cash_rupiah, 500_000);
+        assert_eq!(d.get_profile().unwrap().store_name, "Warung Berkah 2");
+        assert!(d.set_profile("A", "B", "kuliner", -1).is_err());
+    }
+
+    #[test]
+    fn opening_stock_is_ledger_entry_and_edit_keeps_stock() {
+        let d = db();
+        let beras = d.create_item_full("Beras", "bahan", "kg", 0, 2_000, 10_000, 140_000).unwrap();
+        assert_eq!(d.stock_milli(beras).unwrap(), 10_000);
+        assert_eq!(d.saldo().unwrap(), 0, "stok awal tidak mengubah kas");
+        let item = &d.list_items(false).unwrap()[0];
+        assert_eq!(item.avg_cost_rupiah, 14_000);
+        assert_eq!(item.min_stock_milli, 2_000);
+        let hist = d.item_history(beras).unwrap();
+        assert_eq!(hist.len(), 1);
+        assert_eq!(hist[0].delta_milli, 10_000);
+        assert_eq!(hist[0].balance_milli, 10_000);
+        assert_eq!(hist[0].reason.as_deref(), Some("Stok awal"));
+        let tx = d.get_transaction(hist[0].transaction_id.unwrap()).unwrap();
+        assert_eq!(tx.kind, "penyesuaian");
+        assert_eq!(tx.note.as_deref(), Some("Stok awal"));
+        // Editing master data must not move stock or average.
+        d.update_item(beras, "Beras Premium", "bahan", "kg", 16_000, 3_000).unwrap();
+        assert_eq!(d.stock_milli(beras).unwrap(), 10_000);
+        assert_eq!(d.list_items(false).unwrap()[0].avg_cost_rupiah, 14_000);
+        assert_eq!(d.item_history(beras).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn inactive_item_hidden_from_active_list_but_history_readable() {
+        let d = db();
+        let gula = d.create_item_full("Gula", "bahan", "kg", 0, 0, 5_000, 80_000).unwrap();
+        d.set_item_active(gula, false).unwrap();
+        assert!(d.list_items(false).unwrap().is_empty());
+        let all = d.list_items(true).unwrap();
+        assert_eq!(all.len(), 1);
+        assert!(!all[0].active);
+        assert_eq!(d.item_history(gula).unwrap().len(), 1, "riwayat tetap terbaca");
+        assert!(d.purchase_multi(&[pline(gula, 1_000, 16_000)], false, None, None, None).is_err(),
+                "item nonaktif tidak bisa dibelanjakan");
+        assert!(d.set_item_active(999, true).is_err());
+    }
+
+    #[test]
+    fn s3_acceptance_moving_average_karung() {
+        let d = db();
+        d.set_profile("A", "Warung", "kuliner", 1_000_000).unwrap();
+        // 10 kg @ avg Rp14.000, then 1 karung (25 kg) for Rp400.000.
+        let beras = d.create_item_full("Beras", "bahan", "kg", 0, 0, 10_000, 140_000).unwrap();
+        d.add_item_unit(beras, "karung", 25_000).unwrap();
+        let tx = d.purchase_multi(&[pline(beras, 25_000, 400_000)], false, None, None, None).unwrap();
+        assert_eq!(d.stock_milli(beras).unwrap(), 35_000);
+        let item = &d.list_items(false).unwrap()[0];
+        // (10*14.000 + 400.000) / 35 = 15.428,57 -> 15.428 integer
+        assert_eq!(item.avg_cost_rupiah, 15_428);
+        assert_eq!(item.last_buy_price_rupiah, 16_000);
+        assert_eq!(item.usage_count, 1);
+        assert_eq!(item.units.len(), 1);
+        assert_eq!(item.units[0].unit_name, "karung");
+        assert_eq!(item.units[0].factor_milli, 25_000);
+        assert_eq!(d.saldo().unwrap(), 600_000);
+        let detail = d.get_transaction(tx).unwrap();
+        assert_eq!(detail.kind, "belanja");
+        assert_eq!(detail.total_rupiah, 400_000);
+        assert_eq!(detail.lines[0].qty_milli, 25_000);
+        assert_eq!(detail.lines[0].unit_price_rupiah, 16_000);
+        assert_eq!(detail.payments[0].method, "tunai");
+    }
+
+    #[test]
+    fn tray_conversion_30_pcs_and_unit_upsert() {
+        let d = db();
+        let telur = d.create_item_full("Telur", "bahan", "pcs", 0, 0, 0, 0).unwrap();
+        d.add_item_unit(telur, "tray", 30_000).unwrap(); // 1 tray = 30 pcs
+        // Frontend converts 2 tray -> 60_000 milli-pcs before purchase_multi.
+        d.purchase_multi(&[pline(telur, 60_000, 54_000)], false, None, None, None).unwrap();
+        assert_eq!(d.stock_milli(telur).unwrap(), 60_000);
+        assert_eq!(d.list_items(false).unwrap()[0].avg_cost_rupiah, 900);
+        // Upsert: same unit name updates the factor, no duplicate row.
+        d.add_item_unit(telur, "tray", 30_000).unwrap();
+        assert_eq!(d.list_items(false).unwrap()[0].units.len(), 1);
+        assert!(d.add_item_unit(telur, "dus", 0).is_err());
+    }
+
+    #[test]
+    fn opname_minus_2kg_rusak_without_touching_kas() {
+        let d = db();
+        d.set_profile("A", "Warung", "kuliner", 200_000).unwrap();
+        let beras = d.create_item_full("Beras", "bahan", "kg", 0, 0, 10_000, 140_000).unwrap();
+        let tx = d.opname(beras, 8_000, "rusak").unwrap();
+        assert_eq!(d.stock_milli(beras).unwrap(), 8_000);
+        assert_eq!(d.saldo().unwrap(), 200_000, "opname tidak mengubah kas");
+        assert_eq!(d.list_items(false).unwrap()[0].avg_cost_rupiah, 14_000, "avg tetap");
+        let hist = d.item_history(beras).unwrap();
+        assert_eq!(hist[0].delta_milli, -2_000);
+        assert_eq!(hist[0].balance_milli, 8_000);
+        assert_eq!(hist[0].reason.as_deref(), Some("rusak"));
+        assert_eq!(hist[1].balance_milli, 10_000);
+        assert_eq!(d.get_transaction(tx).unwrap().kind, "penyesuaian");
+        assert!(d.opname(beras, 8_000, "  ").is_err(), "alasan wajib");
+        assert!(d.opname(beras, -1, "rusak").is_err());
+    }
+
+    #[test]
+    fn void_hutang_purchase_reverses_payable_and_stock() {
+        let d = db();
+        d.set_profile("A", "Warung", "kuliner", 500_000).unwrap();
+        let ayam = d.create_item_full("Ayam", "bahan", "kg", 0, 0, 0, 0).unwrap();
+        let tx = d.purchase_multi(&[pline(ayam, 10_000, 350_000)], true,
+                                  Some("Toko Berkah"), Some("belanja pagi"), None).unwrap();
+        assert_eq!(d.saldo().unwrap(), 500_000, "hutang tidak mengubah saldo");
+        assert_eq!(d.dashboard().unwrap().hutang_rupiah, 350_000);
+        assert_eq!(d.stock_milli(ayam).unwrap(), 10_000);
+        let suppliers: i64 = d.0.query_row("SELECT COUNT(*) FROM suppliers", [], |r| r.get(0)).unwrap();
+        assert_eq!(suppliers, 1, "supplier dibuat dari nama");
+        d.void(tx, "salah catat").unwrap();
+        assert_eq!(d.stock_milli(ayam).unwrap(), 0);
+        assert_eq!(d.dashboard().unwrap().hutang_rupiah, 0);
+        assert_eq!(d.saldo().unwrap(), 500_000);
+        let detail = d.get_transaction(tx).unwrap();
+        assert_eq!(detail.status, "voided");
+        assert_eq!(detail.void_reason.as_deref(), Some("salah catat"));
+        assert_eq!(detail.payments[0].method, "hutang");
+        assert!(d.void(tx, "lagi").is_err(), "void kedua ditolak");
+    }
+
+    #[test]
+    fn purchase_multi_idempotent_and_atomic_validation() {
+        let d = db();
+        d.set_profile("A", "Warung", "kuliner", 1_000_000).unwrap();
+        let beras = d.create_item_full("Beras", "bahan", "kg", 0, 0, 0, 0).unwrap();
+        let gula = d.create_item_full("Gula", "bahan", "kg", 0, 0, 0, 0).unwrap();
+        let lines = [pline(beras, 25_000, 400_000), pline(gula, 5_000, 80_000)];
+        let a = d.purchase_multi(&lines, false, None, None, Some("tap-9")).unwrap();
+        let b = d.purchase_multi(&lines, false, None, None, Some("tap-9")).unwrap();
+        assert_eq!(a, b, "dobel-ketuk menghasilkan satu transaksi");
+        assert_eq!(d.stock_milli(beras).unwrap(), 25_000);
+        assert_eq!(d.saldo().unwrap(), 520_000);
+        // One bad line rejects the whole purchase; nothing is written.
+        let bad = [pline(beras, 1_000, 16_000), pline(gula, 0, 0)];
+        assert!(d.purchase_multi(&bad, false, None, None, None).is_err());
+        assert_eq!(d.stock_milli(beras).unwrap(), 25_000);
+        assert_eq!(d.saldo().unwrap(), 520_000);
+        assert!(d.purchase_multi(&[pline(999, 1_000, 1_000)], false, None, None, None).is_err());
+        assert!(d.purchase_multi(&[], false, None, None, None).is_err());
+        assert_eq!(d.list_transactions(Some("belanja")).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn gas_and_listrik_rejected_as_stock_items() {
+        let d = db();
+        let e = d.create_item_full("Gas LPG 3kg", "bahan", "tabung", 0, 0, 0, 0).unwrap_err();
+        assert!(e.to_string().contains("Kas"), "pesan mengarahkan ke Kas: {e}");
+        assert!(d.create_item_full("Token Listrik", "bahan", "pcs", 0, 0, 0, 0).is_err());
+        assert!(d.create_item_full("listrik prabayar", "bahan", "pcs", 0, 0, 0, 0).is_err());
+        // Legacy/imported gas item still cannot be purchased into stock.
+        let gas = d.create_item("Gas", "bahan", "tabung", 0).unwrap();
+        assert!(d.purchase_multi(&[pline(gas, 1_000, 20_000)], false, None, None, None).is_err());
+        // "gas" inside another word is fine.
+        assert!(d.create_item_full("Bagas Snack", "menu", "pcs", 5_000, 0, 0, 0).is_ok());
+    }
+
+    #[test]
+    fn dashboard_trend_recent_and_low_stock() {
+        let d = db();
+        d.set_profile("A", "Warung", "kuliner", 100_000).unwrap();
+        let menu = d.create_item_full("Geprek", "menu", "pcs", 15_000, 5_000, 3_000, 22_200).unwrap();
+        let _habis = d.create_item_full("Es Teh", "menu", "pcs", 5_000, 0, 0, 0).unwrap();
+        let sale = d.sale(&[SaleLine { item_id: menu, qty_milli: 2_000, unit_price_rupiah: 15_000 }],
+                          &[pay("tunai", 30_000)], None, None).unwrap();
+        let dash = d.dashboard().unwrap();
+        assert_eq!(dash.penjualan_hari_ini_rupiah, 30_000);
+        assert_eq!(dash.trend7.len(), 7);
+        assert_eq!(dash.trend7[6].total_rupiah, 30_000, "hari ini di ujung tren");
+        assert_eq!(dash.trend7.iter().map(|t| t.total_rupiah).sum::<i64>(), 30_000);
+        assert_eq!(dash.recent[0].id, sale);
+        assert_eq!(dash.recent[0].kind, "penjualan");
+        assert_eq!(dash.recent[0].status, "posted");
+        // Geprek: stok 1 <= min 5; Es Teh: stok 0. Both low.
+        assert_eq!(dash.low_stock_count, 2);
+        let list = d.shopping_list().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].name, "Es Teh", "stok terendah dulu");
+        assert_eq!(list[1].name, "Geprek");
+        // list_transactions filter + newest first.
+        assert_eq!(d.list_transactions(Some("penjualan")).unwrap()[0].id, sale);
+        assert!(d.list_transactions(Some("ngawur")).is_err());
+        assert!(d.get_transaction(999).is_err());
+    }
+
+    #[test]
+    fn reset_all_data_keeps_settings_and_schema() {
+        let d = db();
+        d.set_setting("theme", "gelap").unwrap();
+        d.set_profile("A", "Warung", "kuliner", 500_000).unwrap();
+        let beras = d.create_item_full("Beras", "bahan", "kg", 0, 0, 10_000, 140_000).unwrap();
+        d.purchase_multi(&[pline(beras, 25_000, 400_000)], true, Some("Toko X"), None, None).unwrap();
+        d.reset_all_data().unwrap();
+        assert!(!d.get_profile().unwrap().exists);
+        assert!(d.list_items(true).unwrap().is_empty());
+        assert!(d.list_transactions(None).unwrap().is_empty());
+        let dash = d.dashboard().unwrap();
+        assert_eq!(dash.saldo_rupiah, 0);
+        assert_eq!(dash.hutang_rupiah, 0);
+        assert_eq!(dash.item_count, 0);
+        assert_eq!(d.get_setting("theme").unwrap().as_deref(), Some("gelap"),
+                   "settings tema dipertahankan");
+        // Fresh onboarding works again, including opening cash.
+        d.set_profile("B", "Toko Baru", "retail", 250_000).unwrap();
+        assert_eq!(d.saldo().unwrap(), 250_000);
+        assert!(d.create_item_full("Beras", "bahan", "kg", 0, 0, 0, 0).is_ok());
     }
 }
