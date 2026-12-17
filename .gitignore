@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.jks
+*.keystore
+keystore.properties
+*.usahaku
+*.usahaku-recovery
+*.usahaku-reset
+.DS_Store
