@@ -3,6 +3,8 @@ name: Android APK
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 #   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 # Kehilangan keystore memblokir semua update berikutnya: backup dulu dengan aman.
+permissions:
+  contents: read
 on:
   workflow_dispatch:
   push:
@@ -35,6 +37,13 @@ jobs:
         run: cargo test -p usahaku-core
       - name: Generate Android project (not committed)
         run: npm run tauri android init
+      - name: Pasang ikon brand + adaptive icon ke proyek Android
+        run: |
+          if [ -d src-tauri/icons/android ]; then
+            mkdir -p src-tauri/gen/android/app/src/main/res
+            cp -r src-tauri/icons/android/mipmap-* src-tauri/gen/android/app/src/main/res/
+            echo "Adaptive icon terpasang:"; ls src-tauri/gen/android/app/src/main/res/ | grep mipmap
+          fi
       - name: Build debug APK
         run: npm run tauri android build -- --debug --apk
       - uses: actions/upload-artifact@v4
