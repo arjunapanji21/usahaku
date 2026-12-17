@@ -8,13 +8,19 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{Manager, State};
 use usahaku_core::{
-    AuthStatus, BackupStatus, CashCategory, CashClosing, CashEntry, CreateDpInput,
-    Customer, Dashboard, Db, DpOrder, HeldOrder, Item, Package, PackageComponentInput,
-    Payable, Payment, PaymentResult, PinSetupResult, PinVerifyResult, PrintJob,
-    ProductionDetail, ProductionResult, ProductionSummary, Profile, PurchaseLine,
-    QrisDynamic, QrisInfo, QrisSettings, Receivable, Recipe, RecipeLineInput, Report,
-    ReportTx, RestoreInfo, ReturLineInput, ReturResult, SaleInput, SaleLine, SaleResult,
-    StockLogo, StockMove, Supplier, TextFile, TxDetail, TxSummary,
+    AliasMatch, ApplyTemplateResult, AuthStatus, BackupStatus, BonReminder,
+    BusinessTemplate, CashCategory, CashClosing, CashEntry, CleanupResult,
+    CreateDpInput, CsvImportPreview, CsvImportResult, Customer, Dashboard, Db,
+    DiagnosticLog, DiagnosticsInfo, DpOrder, DuplicateCheck, DuplicateCheckInput,
+    HeldOrder, Item, ItemAlias, NotificationList, Package, PackageComponentInput,
+    Payable, Payment, PaymentResult, PhotoStorageStats, PinSetupResult,
+    PinVerifyResult, PriceSuggestion, PrintJob, ProductionDetail,
+    ProductionPlanInput, ProductionPlanLine, ProductionResult, ProductionSummary,
+    Profile, PurchaseLine, QrisDynamic, QrisInfo, QrisSettings, Receivable,
+    ReceiptPhoto, ReceiptPurchaseInput, ReceiptPurchaseResult, Recipe,
+    RecipeLineInput, Report, ReportTx, RestoreInfo, ReturLineInput, ReturResult,
+    SaleInput, SaleLine, SaleResult, ShoppingSuggestions, StockMove, StorageStats,
+    StoreLogo, Supplier, TextFile, TxDetail, TxSummary,
 };
 
 /// Mutex database + folder data aplikasi (file backup ditulis ke sana)
@@ -531,9 +537,9 @@ fn export_backup(state: State<AppState>, pin: String)
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs()).unwrap_or(0));
     let dir = state.1.join("backups");
-    std::fs::create_dir_all(&dir).map_err(&state, "export_backup", |e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(&filename);
-    std::fs::write(&path, &bytes).map_err(&state, "export_backup", |e| e.to_string())?;
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
     Ok(BackupExport {
         filename, base64: B64.encode(&bytes),
         size_bytes: bytes.len() as i64,
@@ -541,7 +547,7 @@ fn export_backup(state: State<AppState>, pin: String)
     })
 }
 fn decode_base64(s: &str) -> Result<Vec<u8>, String> {
-    B64.decode(s.trim()).map_err(&state, "decode_base64", |_| "data base64 tidak valid".to_string())
+    B64.decode(s.trim()).map_err(|_| "data base64 tidak valid".to_string())
 }
 #[tauri::command]
 fn test_restore_backup(state: State<AppState>, base64: String, pin: String)
