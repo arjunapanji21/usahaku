@@ -40,11 +40,19 @@ signing = '''
         }
     }
 '''
-if not has_props:
+if 'create("release")' not in text:
     if "android {" not in text:
         sys.exit("unexpected build.gradle.kts: no android block")
-    text = header + text
     text = text.replace("android {", "android {" + signing, 1)
+# Imports Kotlin DSL wajib di baris paling atas, sebelum plugins{}.
+# Template Tauri bisa sudah memuat import ini di posisi tidak valid
+# (di dalam/setelah blok) -> hapus semua, pasang ulang di atas.
+lines=[l for l in text.splitlines(True) if l.strip() not in ("import java.util.Properties","import java.io.FileInputStream")]
+text=''.join(lines)
+if "val keystoreProperties" in text:
+    text="import java.io.FileInputStream\nimport java.util.Properties\n\n"+text
+else:
+    text=header+text
 # point the release build type at the signing config
 if not has_signing_config:
     if 'getByName("release") {' not in text:
