@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal capability set for the UsahaKu scaffold. Native bridges (OCR, printer, barcode, fingerprint) add their own permissions in later steps.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
