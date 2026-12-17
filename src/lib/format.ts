@@ -59,3 +59,12 @@ export function fmtDate(s: string): string {
   if (!d) return s;
   return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" });
 }
+
+/** Short ledger timestamp: "17 Des, 09.15" (fits beside wallet badge). */
+export function fmtDateTimeShort(s: string): string {
+  const d = parseDate(s);
+  if (!d) return s;
+  const date = d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  const time = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
+  return `${date}, ${time}`;
+}
