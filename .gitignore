@@ -2,9 +2,18 @@ node_modules/
 dist/
 target/
 src-tauri/gen/
+# Rahasia & signing: jangan pernah masuk repo (pola tanpa slash = semua level).
 *.jks
 *.keystore
 keystore.properties
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# File backup/pemulihan UsahaKu berisi data usaha terenkripsi.
 *.usahaku
 *.usahaku-recovery
 *.usahaku-reset

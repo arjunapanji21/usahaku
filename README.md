@@ -1,115 +1,130 @@
 # UsahaKu
 
-Aplikasi offline-first untuk pemilik UMKM/pedagang kecil: belanja bahan, produksi &
-HPP, kasir, biaya operasional, laporan keuangan. Input sesederhana mungkin.
-Arah desain terkunci di [DESIGN.md](DESIGN.md) (2026-12-17). Nama UsahaKu masih
-placeholder. Identifier Android `com.lunakeras.usahaku` juga placeholder.
+Aplikasi offline-first untuk pemilik UMKM/pedagang kecil solo: belanja bahan
+(foto struk OCR + manual), produksi & HPP, kasir, kas/biaya operasional,
+laporan keuangan. Input sesederhana mungkin; semua data di HP, tanpa akun,
+tanpa internet. Arah desain terkunci di [DESIGN.md](DESIGN.md); rencana dan
+status sprint di [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
-Status: **Sprint 2+3 (data layer nyata + belanja manual/stok)** — lihat
-[PROJECT_PLAN.md](PROJECT_PLAN.md). Repo publik: github.com/arjunapanji21/usahaku.
-Sprint 1 terkunci dari screenshot HP Arjuna (CI run #8, safe-area/ikon/skala
-prototype). Sprint 2+3: onboarding profil, item CRUD, Beranda KPI/tren/aktivitas
-dari ledger SQLite nyata, Stok, Belanja Manual multi-baris + searchable select +
-konversi satuan + moving average + opname + void + daftar belanja; core 22/22
-test PASS. Kasir/Foto Struk/Produksi/Kas masih empty-state jujur sprint
-berikutnya; belum ada APK release bertanda tangan atau rilis apa pun.
+- Nama: **UsahaKu** · Identifier: `com.lunakeras.usahaku` · Versi: **0.1.0**
+- Repo publik: github.com/arjunapanji21/usahaku
+- Stack: Tauri v2 Mobile (Rust core `crates/usahaku-core`, rusqlite bundled,
+  SQLite WAL) + React 19 + TypeScript + TailwindCSS v4. Android dulu.
+- Uang integer rupiah, qty integer mili-satuan, ledger sumber kebenaran,
+  transaksi atomik + idempotency anti dobel-ketuk, void = entri pembalik.
 
-## Stack
+## Status (2026-12-17, Sprint 12 hardening lokal)
 
-Tauri v2 Mobile (Rust core) + React + TypeScript + TailwindCSS v4 (Vite) +
-SQLite WAL. Android dulu, iOS menyusul. Uang integer rupiah, qty integer mili-satuan.
+S1–S11 selesai; S12 hardening lokal selesai: font Plus Jakarta Sans
+ter-bundel lokal (woff2, OFL, tanpa Google Fonts runtime), ikon brand final
+semua ukuran Tauri + adaptive icon, code-split layar berat (muatan awal JS
+471 kB/gzip 138 kB), katalog 500 item terukur, kontras AA diaudit, target
+sentuh ≥44px, error boundary + log diagnostik lokal, draf form pulih setelah
+crash/reload, peringatan jam device tidak wajar, CSP aktif, audit secret
+bersih, test migrasi DB skema 0001 → penuh dengan data utuh.
 
-Pilihan database: **rusqlite (bundled SQLite)** di crate `crates/usahaku-core`.
-Alasan: satu file database lokal tanpa server, API sinkron cocok untuk ledger
-transaksional di device, `bundled` menghindari perbedaan versi SQLite antar HP,
-dan logika uang/stok bisa diuji penuh tanpa WebView/Android SDK. `src-tauri`
-hanya lapisan command tipis di atas core.
+Verifikasi lokal: `cargo test -p usahaku-core` **61/61 PASS**;
+`npm run build` PASS; preview 390×844 terang+gelap overflow 0, console
+error 0 (harness). Belum terverifikasi di device untuk batch final ini.
 
-## Struktur
+Berlabel jujur menyusul (bukan janji UI): **bridge Bluetooth printer**
+(antrean + pratinjau ESC/POS 58/80mm aktif, kirim ke printer fisik belum) dan
+**bridge sidik jari** (PIN selalu jalan). Mode sederhana font besar penuh =
+v1.1. Belum ada keystore/APK release bertanda tangan; beta 5 pedagang belum.
 
-```
-DESIGN.md                  arah terkunci (clean-ui mobile, anti-slop During)
-crates/usahaku-core/       skema SQLite + migrasi + logika ledger + test invariant
-  migrations/0001_init.sql
-  src/lib.rs
-src-tauri/                 Tauri v2: tauri.conf.json, capabilities minimal, command layer
-src/                       React feature-sliced: components/ (shell, ikon, ui),
-                           features/ (layar), lib/api.ts adapter + navigation.ts
-scripts/patch-android-signing.py
-.github/workflows/android.yml   build APK debug; signing release + apksigner verify bila secrets ada
-```
+## Fitur
 
-## Menjalankan
+- Onboarding profil lokal + template 7 jenis usaha + import CSV data awal
+  anti-duplikat; data contoh Warung Bu Sari berlabel, bisa dihapus total.
+- Belanja manual multi-baris + searchable select + konversi satuan
+  beli↔pakai + harga rata-rata bergerak + hutang supplier + opname +
+  daftar belanja otomatis; gas/listrik diarahkan ke Kas (satu biaya satu pintu).
+- Foto struk OCR on-device (tesseract.js ter-bundel ind+eng, ±12 MB, tanpa
+  internet) + parser struk Indonesia + layar cek + alias diingat +
+  peringatan struk dobel; scan barcode (BarcodeDetector/ZXing/manual).
+- Produksi resep bahan+kemasan → HPP/pcs + margin + saran harga target margin.
+- Kasir menu/keranjang terpisah: varian, paket, harga grosir, diskon,
+  tahan pesanan, draf autosave; bayar tunai, QRIS dinamis, bon + batas bon,
+  split payment, DP + pelunasan, retur beralasan anti-dobel; struk pratinjau
+  + logo toko monokrom + antrean cetak.
+- Kas: biaya, pendapatan lain, prive, modal, tutup kas, piutang + pengingat
+  WhatsApp, hutang supplier, void beralasan di semua transaksi.
+- Laporan periode + drilldown + export CSV; insight biaya jalan usaha/pcs
+  tidak dihitung dua kali.
+- Keamanan: PIN 6 digit (lockout 5× salah), kode pemulihan hash saja,
+  Bantuan Pemulihan default aktif (Admin Pemulihan offline terpisah, di luar
+  repo), backup terenkripsi argon2id + AES-256-GCM + uji restore.
+- QRIS: upload statis → decode + validasi EMVCo → dinamis (tag 54 + CRC16)
+  + fullscreen; konfirmasi settlement manual.
+- Notifikasi lokal, penyimpanan, bantuan & diagnostik (log lokal tanpa data
+  usaha, tidak dikirim diam-diam). Tema Sistem/Terang/Gelap.
+
+## Menjalankan (pengembangan)
 
 Prasyarat: Node 22+, Rust stable (`~/.cargo/bin` di PATH).
 
 ```bash
 npm install
-npm run dev          # pratinjau frontend di browser (data native tidak terhubung)
-npm run build        # typecheck + build frontend ke dist/
-cargo test -p usahaku-core   # test invariant ledger
-npm run tauri dev    # aplikasi desktop — butuh webkit2gtk-4.1 + gtk3 di Linux
-```
-
-Android (butuh Android SDK/NDK + JDK 17, tidak tersedia di mesin scaffold ini):
-
-```bash
-npm run tauri android init
+npm run dev                    # pratinjau browser (mock localStorage berlabel)
+npm run build                  # typecheck + build ke dist/
+cargo test -p usahaku-core     # 61 test invariant/migrasi
+npm run tauri android init     # butuh Android SDK/NDK + JDK 17
 npm run tauri android dev
 ```
 
-## Signing Android
+APK dibangun CI GitHub Actions (`.github/workflows/android.yml`): debug
+selalu; release bertanda tangan hanya bila secrets keystore ada, diverifikasi
+`apksigner verify` pada artefak final. Signing via `keystore.properties` +
+`scripts/patch-android-signing.py` (Tauri v2 tidak punya env signing).
+Kehilangan keystore = tidak bisa update lagi; backup di luar repo wajib dan
+harus dikonfirmasi sebelum rilis pertama. Keystore belum dibuat.
 
-Tauri v2 tidak punya env var `TAURI_ANDROID_*` untuk signing. Alurnya standar
-Android: `keystore.properties` (tidak pernah di-commit) dibaca
-`app/build.gradle.kts` hasil patch `scripts/patch-android-signing.py`, lalu
-artefak final diverifikasi `apksigner verify`. Workflow
-`.github/workflows/android.yml` melakukan semuanya di CI dan butuh secrets
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-`ANDROID_KEY_PASSWORD`. Kehilangan keystore = tidak bisa update aplikasi lagi;
-backup aman wajib sebelum rilis pertama. Belum ada keystore yang dibuat.
+## Checklist uji Arjuna (build final di HP)
 
-## Verifikasi scaffold (2026-12-17, mesin ini)
+Install APK final (timpa versi lama; data lama harus tetap ada — ini juga
+uji migrasi/update), lalu centang satu per satu:
 
-- `npm install` OK; `npm run build` (tsc + vite) PASS — dist JS 230,70 kB
-  (gzip 71,97 kB), CSS 21,46 kB (gzip 4,72 kB).
-- `cargo test -p usahaku-core` PASS 11/11: void membalikkan stok+kas dan void
-  kedua ditolak; bon tidak mengubah saldo sampai dibayar; hutang supplier sama;
-  prive/modal mengubah saldo tanpa mengubah laba; split payment harus persis;
-  retur mengembalikan stok dan retur kedua ditolak; konversi karung→kg +
-  moving average Rp14.000→Rp15.000; import CSV ulang tidak menggandakan;
-  backup tanpa PIN ditolak; idempotency anti dobel-ketuk; tutup kas selisih
-  −Rp5.000 tercatat.
-- `cargo check -p usahaku-core` PASS. `cargo check -p usahaku` (src-tauri)
-  GAGAL di mesin ini karena `webkit2gtk-4.1`/`gtk+-3.0` tidak terpasang
-  (dikonfirmasi `tauri info`) — bukan error kode yang teramati, tapi lapisan
-  Tauri belum ter-compile di sini. CI Android tidak membutuhkan WebKit desktop.
-- Versi terpasang: react 19.3.1, vite 6.4.6, typescript 5.9.3, tailwindcss
-  4.3.5, @tauri-apps/api 2.13.0, @tauri-apps/cli 2.13.1, tauri crate 2.13.1,
-  rusqlite 0.32.1, node v24.22.1, cargo/rustc 1.100.1.
-- APK debug CI run #3 terbangun dan terinstall di HP Arjuna (2026-12-17);
-  Sprint 1 memperbaiki temuan visualnya, verifikasi HP ulang oleh Arjuna.
-- TIDAK diklaim: APK release ter-sign, OCR/printer/QRIS/sidik jari berfungsi.
+- [ ] **Mode pesawat sejak awal**: buka aplikasi, font/ikon tampil, alur
+      belanja → produksi → kasir → tutup kas → laporan jalan tanpa internet.
+- [ ] **Profil & PIN**: buat profil, buat PIN, kunci aplikasi, masuk lagi;
+      PIN salah 5× terkunci; kode pemulihan tersimpan; lupa PIN via kode.
+- [ ] **Backup/restore**: buat backup terenkripsi PIN, uji restore, restore
+      di HP lain (atau setelah hapus data) — data utuh; PIN salah ditolak
+      tanpa merusak data.
+- [ ] **Belanja + stok**: belanja 1 karung beras, stok +25 kg, harga
+      rata-rata bergerak; opname; void belanja mengembalikan stok+kas.
+- [ ] **Foto struk nyata**: foto struk thermal asli, hasil OCR dicek/dikoreksi,
+      item tak dikenal ditambah/dihubungkan alias, stok bertambah setelah simpan.
+- [ ] **Produksi/HPP**: produksi menu, stok bahan+kemasan berkurang, HPP/pcs
+      dan margin masuk akal; gas/listrik dicatat di Kas, bukan stok.
+- [ ] **Kasir**: varian/paket/diskon, bayar tunai + kembalian, bon, split,
+      DP; struk pratinjau + logo tampil.
+- [ ] **QRIS scan sungguhan**: upload QRIS statis toko, bayar nominal kecil,
+      pindai QR dinamis dengan **satu e-wallet dan satu aplikasi bank**,
+      nominal + nama merchant benar, dana masuk ke acquirer; fullscreen jelas.
+- [ ] **Printer thermal**: antrean + pratinjau 58/80mm benar; cetak fisik
+      menunggu bridge Bluetooth (berlabel di aplikasi) — catat model printer.
+- [ ] **Kas & laporan**: biaya gas/listrik, prive/modal tidak mengubah laba,
+      tutup kas selisih tercatat, laporan + export CSV terbuka benar.
+- [ ] **Tampilan**: terang+gelap, header bebas status bar, tidak ada teks
+      terpotong, tombol mudah diketuk; screenshot bila ada yang meleset.
+- [ ] **Ketahanan**: tutup paksa aplikasi di tengah isi form belanja/kas —
+      draf pulih; jam HP sengaja disalahkan — peringatan muncul.
 
-## Celah jujur / langkah berikutnya
+## Celah jujur / gerbang rilis tersisa
 
-1. Layar fitur (Kasir, Foto Struk, Belanja Manual, Produksi, Stok, Laporan, dst.)
-   masih placeholder; implementasi mengikuti prototype gelombang 2.
-2. Bridge native belum ada: OCR ML Kit, barcode kamera, printer Bluetooth
-   ESC/POS, decode/generate QRIS, sidik jari.
-3. Auth PIN + backup terenkripsi/uji restore belum diimplementasikan
-   (skema + guard PIN backup sudah ada). Admin Pemulihan = langkah 4, terpisah.
-4. Font masih system stack; wajib bundel font lokal sebelum rilis offline penuh.
-5. Ikon masih placeholder warna solid; ganti ikon brand final.
-6. `src-tauri/gen/android` digenerate di CI (tidak di-commit). Keystore release
-   belum dibuat; signing dilewati sampai secrets ada.
-7. Uji wajib sebelum rilis: HP Android kelas bawah, printer 58/80mm, QRIS
-   e-wallet/bank + acquirer sungguhan, backup/restore pindah device,
-   update + migrasi database, beta lima pedagang.
+1. Keystore release + secrets CI + `apksigner verify` artefak final +
+   konfirmasi backup keystore oleh Arjuna.
+2. Uji device final (checklist di atas), termasuk QRIS e-wallet/bank/acquirer,
+   OCR struk nyata, HP kelas bawah mode pesawat.
+3. Bridge Bluetooth printer + bridge sidik jari (berlabel menyusul di UI).
+4. Beta 5 pedagang HP kelas bawah; temuan kritis nol sebelum rilis publik.
+5. Keputusan enkripsi database penuh dievaluasi ulang sebelum rilis publik
+   (v1: PIN = kunci aplikasi + proteksi backup, DESIGN.md §4).
 
 ## Delivery Gate (anti-slop During)
 
-PASS sebagai Sprint 2+3: data nyata SQLite, belanja/stok end-to-end teruji core
-22/22 + preview 390px terang/gelap, skala Sprint 1 utuh. FAIL untuk rilis —
-Kasir/Produksi/Kas/laporan/auth/bridge native sprint berikutnya, verifikasi HP
-batch ini menyusul setelah CI, belum ada signing.
+PASS Sprint 12 hardening lokal: font/ikon lokal, code-split, a11y AA,
+error/draf/jam, CSP, audit secret, migrasi teruji, core 61/61, build PASS,
+preview 390 terang/gelap bersih. FAIL untuk rilis publik — keystore, uji
+device final, beta, dan bridge Bluetooth/sidik jari adalah gerbang tersisa.

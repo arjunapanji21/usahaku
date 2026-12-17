@@ -1,3 +1,20 @@
 [workspace]
 resolver = "2"
 members = ["crates/usahaku-core", "src-tauri"]
+
+# Release lebih kecil tanpa mengubah logika/perilaku:
+# - strip: buang simbol debug dari biner/.so (ukuran turun nyata).
+# - lto="thin": optimasi lintas-crate; dipilih thin, bukan fat (lto=true),
+#   karena CI membangun 4 ABI Android — fat LTO + codegen-units=1 adalah
+#   kombinasi paling lambat dan paling boros memori, hasil ukurannya hanya
+#   sedikit lebih kecil dari thin.
+# - codegen-units=1: codegen satu unit, biner lebih kecil, compile lebih
+#   lambat (tidak bisa paralel per-crate) — hanya terasa di build release/CI,
+#   build debug & cargo test tidak terpengaruh.
+# opt-level sengaja tetap default (3): "s"/"z" mengorbankan kecepatan
+# SQLite/argon2 demi ukuran. panic="abort" sengaja tidak dipakai (risiko
+# unwind melintasi batas FFI Tauri/Android).
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

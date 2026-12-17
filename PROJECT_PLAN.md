@@ -53,15 +53,15 @@ Prinsip yang tidak boleh dilanggar di sprint mana pun (dari DESIGN.md):
 | S1 | Shell + safe-area + paritas visual prototype | ✅ Selesai (terkunci screenshot HP Arjuna 2026-12-17, CI run #8) |
 | S2 | Data layer nyata: profil, item, dashboard dari SQLite | ✅ Kode+test selesai 2026-12-17, menunggu CI + verifikasi HP |
 | S3 | Belanja manual + stok + searchable select + satuan konversi/moving average/opname | ✅ Kode+test selesai 2026-12-17, menunggu CI + verifikasi HP |
-| S4 | Produksi + HPP | ⏳ Belum |
-| S5 | Kasir + keranjang + pembayaran (varian/paket/grosir/tahan/diskon/draf) | ⏳ Belum |
-| S6 | Kas + ledger + void + tutup kas + piutang/hutang + prive/modal | ⏳ Belum |
-| S7 | Laporan keuangan + export CSV | ⏳ Belum |
-| S8 | Auth PIN + backup terenkripsi + uji restore + recovery + Admin Pemulihan | ⏳ Belum |
-| S9 | QRIS dinamis + fullscreen + printer thermal + antrean cetak + logo struk | ⏳ Belum |
-| S10 | Foto struk OCR ML Kit + alias + peringatan struk dobel + barcode | ⏳ Belum |
-| S11 | Gelombang 2: template usaha, import CSV, saran harga/margin, daftar belanja, split/DP/retur, batas bon + pengingat WA | ⏳ Belum |
-| S12 | Hardening + keystore release + signing terverifikasi + beta 5 pedagang + rilis | ⏳ Belum |
+| S4 | Produksi + HPP | ✅ Kode selesai 2026-12-17 (core+frontend), menunggu CI + verifikasi HP |
+| S5 | Kasir + keranjang + pembayaran (varian/paket/grosir/tahan/diskon/draf) | ✅ Kode selesai 2026-12-17 (core+frontend, termasuk split/DP/retur gelombang 2), menunggu CI + verifikasi HP |
+| S6 | Kas + ledger + void + tutup kas + piutang/hutang + prive/modal | ✅ Kode selesai 2026-12-17 (core+frontend, termasuk batas bon + pratinjau WA), menunggu CI + verifikasi HP |
+| S7 | Laporan keuangan + export CSV | ✅ Selesai lokal (2026-12-17, core 43/43; uji device di deploy final) |
+| S8 | Auth PIN + backup terenkripsi + uji restore + recovery + Admin Pemulihan | ✅ Selesai lokal (sidik jari bridge menyusul, berlabel; Admin di ~/workspace/usahaku-admin di luar repo) |
+| S9 | QRIS dinamis + fullscreen + printer thermal + antrean cetak + logo struk | ✅ Selesai lokal (bridge Bluetooth + uji acquirer/printer nyata = gerbang S12, berlabel jujur) |
+| S10 | Foto struk OCR on-device (tesseract.js lokal) + alias + struk dobel + barcode | ✅ Selesai lokal 2026-12-17 (core 59/59, OCR uji sintetis 7/7 baris+harga) |
+| S11 | Gelombang 2: template usaha, import CSV, saran harga/margin, daftar belanja, split/DP/retur, batas bon + pengingat WA, notifikasi, penyimpanan, diagnostik | ✅ Selesai lokal 2026-12-17 |
+| S12 | Hardening + keystore release + signing terverifikasi + beta 5 pedagang + rilis | 🔄 Hardening lokal selesai 2026-12-17 (font/ikon lokal, code-split, a11y AA, error/draf/jam, CSP, audit secret, migrasi 0001→penuh teruji, core 61/61); tersisa keystore+signing, uji device final, beta 5 pedagang, rilis |
 
 Urutan ini disengaja: shell harus benar di device nyata dulu (S1) sebelum layar fitur
 dibangun di atasnya; data layer (S2) sebelum transaksi (S3–S6); laporan (S7) membaca
@@ -450,7 +450,7 @@ nyata (termasuk satuan karung→kg) dan opname.
 
 ---
 
-### S4 — Produksi + HPP ⏳ Belum
+### S4 — Produksi + HPP ✅ Kode selesai, verifikasi device menyusul
 
 **Tujuan.** Produksi mengubah bahan+kemasan menjadi produk jadi dengan HPP/pcs
 yang benar menurut model satu biaya satu pintu.
@@ -468,6 +468,14 @@ yang benar menurut model satu biaya satu pintu.
 - Gas/listrik **tidak** masuk produksi/HPP (biaya operasional di Kas, S6) dan
   tidak ada Pengaturan > Biaya Produksi — ditegaskan di UI bila perlu dengan
   penjelasan singkat.
+
+**Status implementasi (2026-12-17).** Core + `src/lib/api.ts` selesai lebih dulu
+(cargo 34/34); frontend `src/features/produksi.tsx`: daftar menu+resep, edit resep
+(searchable select bahan/kemasan, qty per hasil resep), produksi dengan preview
+kebutuhan vs stok + estimasi HPP + peringatan kurang/tidak sebanding, HPP/pcs +
+harga jual editable + margin live dari HPP terakhir, riwayat + detail + void
+beralasan, penjelasan gas/listrik di Kas. Build PASS; preview mock 390×844
+terang+gelap terverifikasi screenshot. APK/CI/uji HP menyusul.
 
 **Deliverable.** APK debug: produksi end-to-end dengan HPP/pcs tampil dan
 tersimpan per batch, siap dipakai kasir (S5) dan laporan (S7).
@@ -499,7 +507,7 @@ uji device: satu produk nyata dari belanja (S3) → produksi → cek stok & HPP.
 
 ---
 
-### S5 — Kasir + keranjang + pembayaran (varian/paket/grosir/tahan/diskon/draf) ⏳ Belum
+### S5 — Kasir + keranjang + pembayaran (varian/paket/grosir/tahan/diskon/draf) ✅ Kode selesai, verifikasi device menyusul
 
 **Tujuan.** Penjualan harian bisa dilayani cepat dan benar: menu, keranjang,
 pembayaran tunai/QRIS-manual/bon, tanpa kehilangan keranjang saat aplikasi
@@ -525,6 +533,18 @@ terganggu.
 - Struk: ringkasan transaksi di layar; cetak thermal menyusul S9 (antrean cetak
   dirancang di S9, bukan ditambal di S5).
 - Riwayat penjualan + detail; void penjualan beralasan (stok+kas kembali).
+
+**Status implementasi (2026-12-17).** Frontend `src/features/kasir.tsx` +
+`paket.tsx` + detail/retur di `transaksi.tsx`: grid/list menu+paket, pencarian,
+barcode manual (scan berlabel S10), varian, keranjang terpisah + banner, diskon
+item/total nominal/persen, tahan pesanan bernama, draf autosave + banner pulih,
+tunai pecahan+kembalian, QRIS manual, bon + batas + override beralasan, split
+tunai+QRIS exact, DP (buat dari keranjang, bayar sisa, settle jadi penjualan),
+retur sekali per penjualan dari detail, struk pratinjau (logo/cetak berlabel S9),
+riwayat + detail + void; kelola paket/varian/grosir/barcode dari Stok → Menu.
+Split/DP/retur yang di plan awal menyusul S11 sudah ikut dibangun (gelombang 2).
+Build PASS; preview mock terverifikasi screenshot + uji alur (barcode, grosir di
+ambang, draf pulih setelah reload, settle DP, retur). APK/CI/uji HP menyusul.
 
 **Deliverable.** APK debug: jualan end-to-end dari menu sampai bayar dan riwayat,
 termasuk varian/paket/grosir/tahan/diskon/draf.
@@ -561,7 +581,7 @@ tengah keranjang).
 
 ---
 
-### S6 — Kas + ledger + void + tutup kas + piutang/hutang + prive/modal ⏳ Belum
+### S6 — Kas + ledger + void + tutup kas + piutang/hutang + prive/modal ✅ Kode selesai, verifikasi device menyusul
 
 **Tujuan.** Uang usaha terkendali penuh: semua arus kas tercatat di ledger,
 bon/hutang bisa dilunasi, tutup kas harian membuktikan selisih, dan uang
@@ -583,6 +603,17 @@ pemilik terpisah dari laba.
   sebagian/penuh; saldo hanya berubah saat dibayar.
 - **Prive/modal pemilik**: catat ambil uang (prive) dan tambah modal; mengubah
   saldo, tidak mengubah laba; tampil terpisah di laporan (S7).
+
+**Status implementasi (2026-12-17).** Frontend `src/features/kas.tsx`: saldo
+tunai laci + QRIS + total, Catat Biaya/Pendapatan solid 68px + prive/modal,
+kategori (Gas/Listrik/dll + tambah kategori), riwayat ledger + detail + void,
+tutup kas (expected tunai, fisik, selisih live, catatan wajib bila selisih,
+riwayat closing), piutang per pelanggan (sisa, jatuh tempo, batas bon editable,
+bayar sebagian/lunas alokasi tertua + pratinjau alokasi, pratinjau pesan WA sopan
++ salin teks), hutang supplier bayar sebagian/lunas. Batas bon + pengingat WA
+yang di plan awal menyusul S11 sudah ikut dibangun. Build PASS; preview mock
+terverifikasi screenshot + uji alur (catat biaya, bayar bon/hutang sebagian,
+tutup kas pas). APK/CI/uji HP menyusul.
 
 **Deliverable.** APK debug: satu hari usaha penuh bisa ditutup kasnya dan semua
 saldo bisa dijelaskan dari ledger.
@@ -614,7 +645,7 @@ uji device: siklus hari penuh belanja→produksi→jual→biaya→tutup kas.
 
 ---
 
-### S7 — Laporan keuangan + export CSV ⏳ Belum
+### S7 — Laporan keuangan + export CSV ✅ Selesai lokal 2026-12-17
 
 **Tujuan.** Pemilik bisa menjawab "usaha saya untung berapa?" dari data ledger
 sendiri, dan membawa datanya keluar kapan pun.
@@ -665,7 +696,7 @@ bandingkan laporan dengan catatan manual satu hari simulasi, export dan buka CSV
 
 ---
 
-### S8 — Auth PIN + backup terenkripsi + uji restore + recovery + Admin Pemulihan ⏳ Belum
+### S8 — Auth PIN + backup terenkripsi + uji restore + recovery + Admin Pemulihan ✅ Selesai lokal 2026-12-17
 
 **Tujuan.** Data usaha terkunci dan bisa dipindah/dipulihkan dengan aman, tanpa
 mengunci pemilik dari datanya sendiri. Mengimplementasikan DESIGN.md §4 persis.
@@ -737,7 +768,7 @@ alur Bantuan Pemulihan ujung-ke-ujung dengan Admin Pemulihan.
 
 ---
 
-### S9 — QRIS dinamis + fullscreen + printer thermal + antrean cetak + logo struk ⏳ Belum
+### S9 — QRIS dinamis + fullscreen + printer thermal + antrean cetak + logo struk ✅ Selesai lokal 2026-12-17
 
 **Tujuan.** Pembayaran QRIS dan struk kertas bekerja di dunia nyata: QR dinamis
 dari QRIS statis merchant, terbayar lewat e-wallet/bank sungguhan, dan struk
@@ -800,7 +831,9 @@ build + CI; uji device + printer nyata 58/80mm; uji bayar QRIS e-wallet + bank
 
 ---
 
-### S10 — Foto struk OCR ML Kit + alias + peringatan struk dobel + barcode ⏳ Belum
+### S10 — Foto struk OCR on-device + alias + peringatan struk dobel + barcode ✅ Selesai lokal 2026-12-17
+
+> Catatan realisasi: ML Kit butuh gen/android native; diganti tesseract.js WASM ter-bundel lokal (ind+eng, ±12,05 MB di public/ocr, tanpa internet runtime) di balik port OCR yang sama. Uji struk sintetis: 7/7 baris+harga benar (PNG bersih & JPG miring), total cocok. Belum uji struk nyata/device — gerbang S12/beta.
 
 **Tujuan.** Belanja dari struk kertas masuk tanpa ketik ulang: foto → OCR
 on-device → layar cek → simpan, dengan perlindungan dari struk yang sama
@@ -859,7 +892,7 @@ barcode produk nyata, termasuk mode pesawat.
 
 ---
 
-### S11 — Gelombang 2: template, import CSV, saran harga, daftar belanja, split/DP/retur, batas bon + WA ⏳ Belum
+### S11 — Gelombang 2: template, import CSV, saran harga, daftar belanja, split/DP/retur, batas bon + WA ✅ Selesai lokal 2026-12-17
 
 **Tujuan.** Fitur gelombang 2 DESIGN.md §5 yang belum masuk sprint sebelumnya,
 di atas fondasi S2–S10 yang sudah stabil. Sprint ini boleh dipecah jadi
@@ -927,7 +960,26 @@ dari instalasi bersih, import CSV contoh, satu penjualan split + DP + retur.
 
 ---
 
-### S12 — Hardening + keystore release + beta 5 pedagang + rilis ⏳ Belum
+### S12 — Hardening + keystore release + beta 5 pedagang + rilis 🔄 Hardening lokal selesai, gerbang rilis tersisa
+
+
+> Catatan realisasi hardening lokal (2026-12-17): font Plus Jakarta Sans woff2
+> ter-bundel (OFL, tanpa Google Fonts runtime); ikon brand final semua ukuran
+> Tauri + adaptive (workflow menyalin mipmap ke gen/android); nama/identifier/
+> versi final UsahaKu / com.lunakeras.usahaku / 0.1.0 konsisten 4 tempat;
+> code-split layar berat (muatan awal JS 719→471 kB, gzip 201→138 kB; OCR/
+> barcode/QRIS tetap chunk dynamic); katalog 500 item terukur preview desktop
+> (Stok render median 48 ms, Kasir 23 ms, cap render 60); kontras AA diaudit
+> + diperbaiki, target sentuh <44px = 0 di audit 18 layar, focus ring global;
+> mode font besar penuh tetap v1.1 (layout 125% overflow 0 di preview);
+> ErrorBoundary + log diagnostik lokal, draf form belanja/kas/produksi pulih,
+> peringatan jam device; label placeholder habis kecuali bridge Bluetooth +
+> sidik jari berlabel jujur; CSP aktif (wajib uji OCR/download di device);
+> audit secret bersih, .gitignore ditutup .env/*.pem/*.key; test migrasi
+> DB 0001 berisi data → 0005 utuh + fresh/0-byte; core 61/61, build PASS,
+> preview 390 terang/gelap overflow 0 console 0. Belum: keystore/signing
+> apksigner, uji HP kelas bawah/mode pesawat/QRIS acquirer/OCR struk nyata/
+> printer fisik, beta 5 pedagang, keputusan enkripsi DB final.
 
 **Tujuan.** Dari "berfungsi di HP Arjuna" menjadi production-ready: cepat di HP
 kentang, aman dirilis, teruji pedagang sungguhan, dan bisa di-update selamanya.
