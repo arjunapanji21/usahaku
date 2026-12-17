@@ -32,15 +32,15 @@ export function Pengaturan({ onOpen }: { onOpen: (label: string) => void }) {
     <nav aria-label="Pengaturan" className="card divide-y divide-slate-100 p-0 dark:divide-zinc-800">
       {SETTINGS.map((s) => (
         <button key={s.label} onClick={() => onOpen(s.label)}
-          className="flex min-h-[52px] w-full items-center gap-3 px-3.5 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
-            <Icon name={s.icon} size={19} />
+          className="flex h-[52px] w-full items-center gap-2.5 px-3 py-0 text-left transition active:bg-slate-50 dark:active:bg-zinc-800">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
+            <Icon name={s.icon} size={17} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] leading-5 font-medium">{s.label}</span>
-            {s.hint && <span className="block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">{s.hint}</span>}
+            <span className="block truncate text-[14px] leading-[18px] font-medium">{s.label}</span>
+            {s.hint && <span className="block truncate text-[11.5px] leading-[14px] text-slate-500 dark:text-zinc-400">{s.hint}</span>}
           </span>
-          <Icon name="chevronRight" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
+          <Icon name="chevronRight" size={17} className="shrink-0 text-slate-500 dark:text-zinc-400" />
         </button>
       ))}
     </nav>
@@ -82,7 +82,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
   return (
     <>
       <BackRow title="Pengaturan Toko" onBack={onBack} />
-      <form className="card space-y-3.5 px-4 py-4"
+      <form className="card space-y-3 px-3 py-3"
         onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Field label="Nama pemilik">
           <input className="input" value={owner} autoComplete="name"
@@ -110,7 +110,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
         </p>
         {error && <p role="alert" className="text-[13px] font-medium text-rose-600 dark:text-rose-400">{error}</p>}
         <button type="submit" disabled={busy}
-          className="btn-primary flex w-full items-center justify-center text-[15px]">
+          className="btn-primary flex w-full items-center justify-center text-[14px]">
           {busy ? "Menyimpan…" : "Simpan Profil"}
         </button>
       </form>
@@ -120,7 +120,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
 
       <BonLimitModeSection onToast={onToast} />
 
-      <section className="card px-4 py-3.5">
+      <section className="card px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <SectionTitle>Keamanan</SectionTitle>
           <SoftBadge tone="emerald">PIN aktif</SoftBadge>
@@ -132,7 +132,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
         </p>
       </section>
 
-      <section className="card px-4 py-3.5">
+      <section className="card px-3 py-3">
         <SectionTitle>Data</SectionTitle>
         <p className="mt-1.5 text-[13px] leading-5 text-slate-500 dark:text-zinc-400">
           {isNative
@@ -142,7 +142,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
           data contoh.
         </p>
         <button onClick={() => setResetOpen(true)}
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-500/40 px-4 text-[14px] font-semibold text-rose-600 transition active:scale-[0.98] dark:text-rose-400">
+          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-500/40 px-3.5 text-[14px] font-semibold text-rose-600 transition active:scale-[0.98] dark:text-rose-400">
           <Icon name="trash" size={18} /> Hapus Semua Data
         </button>
       </section>
@@ -217,7 +217,7 @@ export function TemaDetail({ theme, onTheme, onBack }: {
   return (
     <>
       <BackRow title="Tema" onBack={onBack} />
-      <section className="card space-y-2 px-3.5 py-3.5">
+      <section className="card space-y-2 px-3 py-3">
         {(["sistem", "terang", "gelap"] as Theme[]).map((t) => (
           <button key={t} onClick={() => onTheme(t)} aria-pressed={theme === t}
             className={`${theme === t ? "btn-primary" : "btn-outline"} flex w-full items-center justify-between text-[14px] capitalize`}>
@@ -252,7 +252,7 @@ function BonLimitModeSection({ onToast }: { onToast: (m: string) => void }) {
       .catch(() => { /* tampilkan default blokir */ });
   }, []);
   return (
-    <section className="card space-y-3 px-3.5 py-3.5">
+    <section className="card space-y-2.5 px-3 py-3">
       <div>
         <SectionTitle>Batas Bon Pelanggan</SectionTitle>
         <p className="mt-1 text-[13px] leading-5 text-slate-500 dark:text-zinc-400">
