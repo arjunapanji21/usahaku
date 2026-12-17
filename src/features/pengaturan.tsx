@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, errMsg, isNative, type Profile } from "../lib/api";
 import { rupiah } from "../lib/format";
 import type { Theme } from "../lib/navigation";
 import { Icon, type IconName } from "../components/icons";
-import { BackRow, EmptyState, Field, SectionTitle, Sheet, SoftBadge } from "../components/ui";
+import {
+  BackRow, EmptyState, Field, SectionTitle, Segmented, Sheet, SoftBadge,
+} from "../components/ui";
 import { BUSINESS_TYPES } from "./onboarding";
+/* Logo struk (printer) lazy: chunk printer tidak ikut muatan awal hanya
+ * karena Pengaturan Toko menampilkannya (S12 code-split). */
+const LogoSection = lazy(() => import("./printer").then((m) => ({ default: m.LogoSection })));
 
-/** Pengaturan: menu order locked (DESIGN.md §2). Pengaturan Toko and Tema
- *  are real (S2/S3); the rest stay honest placeholders for their sprints. */
+/** Pengaturan: menu order locked (DESIGN.md §2). Semua item nyata (S12);
+ *  label tak dikenal menampilkan keadaan tidak ditemukan, bukan janji fitur. */
 
 export const SETTINGS: { label: string; icon: IconName; hint?: string }[] = [
   { label: "Pengaturan Toko", icon: "store", hint: "Nama, logo struk" },
@@ -15,8 +20,8 @@ export const SETTINGS: { label: string; icon: IconName; hint?: string }[] = [
   { label: "Printer Thermal", icon: "printer", hint: "Bluetooth 58/80mm" },
   { label: "Pembayaran QRIS", icon: "qr", hint: "QRIS dinamis" },
   { label: "Backup & Pindah Data", icon: "backup", hint: "Terenkripsi PIN" },
-  { label: "Penyimpanan", icon: "storage" },
-  { label: "Bantuan & Diagnostik", icon: "help" },
+  { label: "Penyimpanan", icon: "storage", hint: "Foto struk & kompresi" },
+  { label: "Bantuan & Diagnostik", icon: "help", hint: "Versi, perangkat, log" },
   { label: "Tema", icon: "moon", hint: "Sistem / Terang / Gelap" },
   { label: "Keamanan", icon: "shield", hint: "PIN & pemulihan" },
   { label: "Kunci Aplikasi", icon: "lock" },
@@ -35,7 +40,7 @@ export function Pengaturan({ onOpen }: { onOpen: (label: string) => void }) {
             <span className="block truncate text-[15px] leading-5 font-medium">{s.label}</span>
             {s.hint && <span className="block truncate text-[12px] leading-4 text-slate-500 dark:text-zinc-400">{s.hint}</span>}
           </span>
-          <Icon name="chevronRight" size={18} className="shrink-0 text-slate-400 dark:text-zinc-500" />
+          <Icon name="chevronRight" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
         </button>
       ))}
     </nav>
@@ -93,7 +98,7 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
               {BUSINESS_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Icon name="chevronDown" size={18}
-              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-500 dark:text-zinc-400" />
           </span>
         </Field>
         <div className="num flex items-baseline justify-between text-[13px]">
@@ -102,7 +107,6 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
         </div>
         <p className="-mt-2 text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
           Kas awal adalah entri pembuka ledger, jadi tidak diedit dari sini.
-          Logo toko untuk struk menyusul bersama Printer Thermal.
         </p>
         {error && <p role="alert" className="text-[13px] font-medium text-rose-600 dark:text-rose-400">{error}</p>}
         <button type="submit" disabled={busy}
@@ -111,15 +115,20 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
         </button>
       </form>
 
+      {/* S9: logo monokrom kepala struk (upload + pratinjau 1-bit + toggle) */}
+      <Suspense fallback={null}><LogoSection storeName={store} onToast={onToast} /></Suspense>
+
+      <BonLimitModeSection onToast={onToast} />
+
       <section className="card px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <SectionTitle>Keamanan</SectionTitle>
-          <SoftBadge tone="amber">PIN menyusul</SoftBadge>
+          <SoftBadge tone="emerald">PIN aktif</SoftBadge>
         </div>
         <p className="mt-1.5 text-[13px] leading-5 text-slate-500 dark:text-zinc-400">
-          PIN 6 digit, sidik jari, dan kode pemulihan dibangun di sprint keamanan.
-          Saat ini profil belum terkunci — siapa pun yang membuka aplikasi di HP
-          ini bisa melihat catatan usaha.
+          Aplikasi terkunci PIN 6 digit. Ubah PIN, kode pemulihan, dan Bantuan
+          Pemulihan ada di Pengaturan &gt; Keamanan. Sidik jari menyusul
+          (bridge native belum ada) — PIN tetap jalan.
         </p>
       </section>
 
@@ -226,8 +235,46 @@ export function SettingPlaceholder({ label, onBack }: { label: string; onBack: (
   return (
     <>
       <BackRow title={label} onBack={onBack} />
-      <EmptyState notBuilt icon={s?.icon ?? "settings"} title={label}
-        body="Pengaturan ini dibangun pada sprint-nya sesuai project plan; urutan menu sudah mengikuti prototype." />
+      <EmptyState icon={s?.icon ?? "settings"} title="Pengaturan tidak ditemukan"
+        body="Menu pengaturan ini tidak ada. Kembali ke daftar Pengaturan untuk memilih menu yang tersedia."
+        cta="Kembali ke Pengaturan" onCta={onBack} />
     </>
+  );
+}
+
+/** Mode batas bon (S11): blokir = bon di atas batas ditolak core;
+ *  peringatan = boleh lanjut dengan alasan override tercatat. */
+function BonLimitModeSection({ onToast }: { onToast: (m: string) => void }) {
+  const [mode, setMode] = useState<"blokir" | "peringatan">("blokir");
+  useEffect(() => {
+    api.bon.limitMode()
+      .then((m) => setMode(m === "peringatan" ? "peringatan" : "blokir"))
+      .catch(() => { /* tampilkan default blokir */ });
+  }, []);
+  return (
+    <section className="card space-y-3 px-3.5 py-3.5">
+      <div>
+        <SectionTitle>Batas Bon Pelanggan</SectionTitle>
+        <p className="mt-1 text-[13px] leading-5 text-slate-500 dark:text-zinc-400">
+          Saat bon baru melewati batas pelanggan: <strong>Blokir</strong> menolak
+          penjualan bon; <strong>Peringatan</strong> mengizinkan dengan alasan
+          yang tercatat. Batas per pelanggan diatur di Kas → Bon.
+        </p>
+      </div>
+      <Segmented label="Mode batas bon" value={mode}
+        onChange={async (v) => {
+          setMode(v);
+          try {
+            await api.bon.setLimitMode(v);
+            onToast(v === "blokir"
+              ? "Bon di atas batas akan diblokir"
+              : "Bon di atas batas cukup peringatan + alasan");
+          } catch (e) { onToast(errMsg(e)); }
+        }}
+        options={[
+          { id: "blokir", label: "Blokir" },
+          { id: "peringatan", label: "Peringatan" },
+        ]} />
+    </section>
   );
 }

@@ -1,18 +1,21 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, errMsg, type Dashboard } from "../lib/api";
 import { dayLabel, fmtDate, rupiah } from "../lib/format";
 import { Icon } from "../components/icons";
 import { EmptyState, ErrorBox, Kpi, Loading, SectionTitle } from "../components/ui";
 import { TxDetailSheet, TxRow } from "./transaksi";
+/* Kartu saran harga lazy agar chunk saran-harga tidak ikut muatan awal. */
+const SaranHargaCard = lazy(() => import("./saran-harga").then((m) => ({ default: m.SaranHargaCard })));
 
-/** Beranda from the real dashboard DTO. Zero/empty is shown honestly;
- *  no "belum dibangun" badge here anymore (S2/S3 built this screen). */
-export function Beranda({ dataVersion, onChanged, onToast, onGoStok, onGoBelanja }: {
+/** Beranda from the real dashboard DTO. Zero/empty is shown honestly. */
+export function Beranda({ dataVersion, onChanged, onToast, onGoStok, onGoBelanja, onGoDaftarBelanja, onGoSaran }: {
   dataVersion: number;
   onChanged: () => void;
   onToast: (m: string) => void;
   onGoStok: () => void;
   onGoBelanja: () => void;
+  onGoDaftarBelanja: () => void;
+  onGoSaran: () => void;
 }) {
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
@@ -40,20 +43,36 @@ export function Beranda({ dataVersion, onChanged, onToast, onGoStok, onGoBelanja
       </div>
 
       {dash.low_stock_count > 0 && (
-        <button onClick={onGoStok}
+        <button onClick={onGoDaftarBelanja}
           className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-left transition active:scale-[0.99]">
-          <Icon name="alert" size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <Icon name="alert" size={20} className="shrink-0 text-amber-700 dark:text-amber-400" />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] leading-5 font-semibold text-amber-800 dark:text-amber-300">
               {dash.low_stock_count} item stok menipis/habis
             </span>
-            <span className="block text-[12px] leading-4 text-amber-700/80 dark:text-amber-400/80">
-              Lihat daftar belanja di Stok
+            <span className="block text-[12px] leading-4 text-amber-800 dark:text-amber-300">
+              Buka daftar belanja — checklist, estimasi, bagikan WA
             </span>
           </span>
-          <Icon name="chevronRight" size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <Icon name="chevronRight" size={18} className="shrink-0 text-amber-700 dark:text-amber-400" />
         </button>
       )}
+
+      <Suspense fallback={null}>
+        <SaranHargaCard dataVersion={dataVersion} onChanged={onChanged}
+          onToast={onToast} onOpenAll={onGoSaran} />
+      </Suspense>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <button onClick={onGoDaftarBelanja}
+          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
+          <Icon name="list" size={17} /> Daftar Belanja
+        </button>
+        <button onClick={onGoStok}
+          className="btn-outline flex items-center justify-center gap-1.5 px-2 text-[13px]">
+          <Icon name="package" size={17} /> Kelola Stok
+        </button>
+      </div>
 
       <TrendCard dash={dash} />
 
@@ -105,7 +124,7 @@ function TrendCard({ dash }: { dash: Dashboard }) {
               <span aria-hidden
                 className={`w-full rounded-t-md transition-all ${isSel ? "bg-emerald-600 dark:bg-emerald-500" : "bg-emerald-600/25 dark:bg-emerald-400/25"}`}
                 style={{ height: `${h}px` }} />
-              <span className={`text-[11px] leading-3 font-semibold ${isSel ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-zinc-500"}`}>
+              <span className={`text-[11px] leading-3 font-semibold ${isSel ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500 dark:text-zinc-400"}`}>
                 {dayLabel(d.date)}
               </span>
             </button>

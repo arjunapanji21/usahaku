@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   api, errMsg, isOperationalName, type Item, type PurchaseLine, type TxSummary,
 } from "../lib/api";
@@ -9,6 +9,7 @@ import {
   BackRow, EmptyState, ErrorBox, Field, Loading, MoneyInput, Segmented, Toggle, WarnBox,
 } from "../components/ui";
 import type { ShoppingPrefill } from "./stok";
+import { clearDraft, readDraft, useAutosaveDraft } from "../lib/draft";
 import { TxDetailSheet, TxRow } from "./transaksi";
 
 /** Belanja Manual nyata (S3): multi-baris, searchable select, satuan beli
@@ -26,6 +27,14 @@ interface Line {
 }
 let lineSeq = 1;
 const emptyLine = (): Line => ({ key: lineSeq++, item: null, qty: "", unitName: "", total: "" });
+
+/** Draf form belanja (S12): hanya id item + isian, dipulihkan setelah
+ *  reload/crash; dihapus setelah simpan berhasil. */
+interface BelanjaDraft {
+  lines: { itemId: number | null; qty: string; unitName: string; total: string }[];
+  supplier: string; note: string; payLater: boolean;
+}
+const DRAFT_KEY = "belanja-manual";
 
 const factorOf = (line: Line): number => {
   if (!line.item) return 1000;
@@ -52,14 +61,50 @@ export function Belanja({ dataVersion, prefill, initialTab, onChanged, onToast, 
   const [error, setError] = useState("");
   const idemRef = useRef(newIdemKey());
   const prefillNonce = useRef(0);
+  const draftRestored = useRef(false);
+  const [draftBanner, setDraftBanner] = useState(false);
 
   useEffect(() => {
-    api.items.list(false).then(setItems).catch((e) => setError(errMsg(e)));
+    api.items.list(false).then((list) => {
+      setItems(list);
+      // Pulihkan draf sekali, setelah katalog termuat (id -> item), dan
+      // hanya bila tidak ada prefill daftar belanja yang mengambil alih.
+      if (!draftRestored.current && !prefill) {
+        draftRestored.current = true;
+        const draft = readDraft<BelanjaDraft>(DRAFT_KEY);
+        if (draft && (draft.lines.some((l) => l.itemId !== null || l.qty || l.total)
+          || draft.supplier || draft.note)) {
+          setLines(draft.lines.length ? draft.lines.map((l) => ({
+            key: lineSeq++,
+            item: list.find((i) => i.id === l.itemId) ?? null,
+            qty: l.qty, unitName: l.unitName, total: l.total,
+          })) : [emptyLine()]);
+          setSupplier(draft.supplier); setNote(draft.note);
+          setPayLater(draft.payLater);
+          setDraftBanner(true);
+        }
+      }
+    }).catch((e) => setError(errMsg(e)));
+    // prefill dibaca sekali saat katalog pertama termuat
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataVersion]);
+
+  const draftValue = useMemo<BelanjaDraft>(() => ({
+    lines: lines.map((l) => ({
+      itemId: l.item?.id ?? null, qty: l.qty, unitName: l.unitName, total: l.total,
+    })),
+    supplier, note, payLater,
+  }), [lines, supplier, note, payLater]);
+  useAutosaveDraft(DRAFT_KEY, draftValue, (d) =>
+    !d.supplier && !d.note && !d.payLater
+    && d.lines.every((l) => l.itemId === null && !l.qty && !l.total));
 
   useEffect(() => {
     if (!prefill || prefill.nonce === prefillNonce.current) return;
     prefillNonce.current = prefill.nonce;
+    draftRestored.current = true; // prefill menggantikan draf lama
+    clearDraft(DRAFT_KEY);
+    setDraftBanner(false);
     setTab("catat");
     setLines(prefill.lines.map((p) => ({
       key: lineSeq++, item: p.item,
@@ -105,6 +150,8 @@ export function Belanja({ dataVersion, prefill, initialTab, onChanged, onToast, 
       onToast(payLater
         ? "Belanja tersimpan sebagai hutang supplier — stok terbarui"
         : "Belanja tersimpan — stok dan saldo kas terbarui");
+      clearDraft(DRAFT_KEY);
+      setDraftBanner(false);
       setLines([emptyLine()]);
       setSupplier(""); setNote(""); setPayLater(false);
       idemRef.current = newIdemKey();
@@ -124,6 +171,24 @@ export function Belanja({ dataVersion, prefill, initialTab, onChanged, onToast, 
         { id: "catat", label: "Catat Belanja" }, { id: "riwayat", label: "Riwayat" },
       ]} />
 
+      {tab === "catat" && draftBanner && (
+        <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3">
+          <p className="text-[14px] leading-5 font-semibold text-amber-800 dark:text-amber-300">
+            Draf belanja dipulihkan
+          </p>
+          <p className="mt-0.5 text-[12px] leading-4 text-amber-800 dark:text-amber-300">
+            Isian yang belum tersimpan dari sesi sebelumnya sudah dikembalikan.
+            Periksa dulu sebelum menyimpan.
+          </p>
+          <button onClick={() => {
+              clearDraft(DRAFT_KEY); setDraftBanner(false);
+              setLines([emptyLine()]); setSupplier(""); setNote(""); setPayLater(false);
+            }}
+            className="btn-outline mt-2.5 flex w-full items-center justify-center text-[13px]">
+            Hapus Draf, Mulai Kosong
+          </button>
+        </section>
+      )}
       {tab === "riwayat" ? (
         <RiwayatBelanja dataVersion={dataVersion} onChanged={onChanged} onToast={onToast} />
       ) : (
@@ -205,7 +270,7 @@ function LineCard({ line, index, canRemove, onPick, onPatch, onRemove }: {
         <button onClick={onPick} aria-label={`Pilih item baris ${index + 1}`}
           className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 text-left transition active:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:active:bg-zinc-800">
           <span className="min-w-0">
-            <span className={`block truncate text-[15px] leading-5 font-semibold ${item ? "" : "text-slate-400 dark:text-zinc-500"}`}>
+            <span className={`block truncate text-[15px] leading-5 font-semibold ${item ? "" : "text-slate-500 dark:text-zinc-400"}`}>
               {item ? item.name : "Pilih item…"}
             </span>
             {item && (
@@ -215,7 +280,7 @@ function LineCard({ line, index, canRemove, onPick, onPatch, onRemove }: {
               </span>
             )}
           </span>
-          <Icon name="search" size={18} className="shrink-0 text-slate-400 dark:text-zinc-500" />
+          <Icon name="search" size={18} className="shrink-0 text-slate-500 dark:text-zinc-400" />
         </button>
         {canRemove && (
           <button onClick={onRemove} aria-label={`Hapus baris ${index + 1}`}
@@ -249,7 +314,7 @@ function LineCard({ line, index, canRemove, onPick, onPatch, onRemove }: {
                   ))}
                 </select>
                 <Icon name="chevronDown" size={18}
-                  className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+                  className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-500 dark:text-zinc-400" />
               </span>
             </Field>
           </div>
