@@ -11,7 +11,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Plugin lokal UsahaKu (worker A): printer Bluetooth ESC/POS +
+# kecerahan QRIS. Baris ini dipasang scripts/patch-android-printer-plugin.py.
+tauri-plugin-printer = { path = "../plugins/tauri-plugin-printer" }
 tauri = { version = "2", features = [] }
+# Plugin resmi Tauri v2 (worker B): sidik jari + buka URL WhatsApp (wa.me).
+# Versi selaras paket npm @tauri-apps/plugin-biometric ^2.5.0 dan
+# @tauri-apps/plugin-opener ^2.7.3; keduanya butuh tauri ^2.12.
+tauri-plugin-biometric = "2.5"
+tauri-plugin-opener = "2.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
