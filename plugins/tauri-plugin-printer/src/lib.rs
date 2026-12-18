@@ -22,7 +22,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::{Builder as PluginBuilder, TauriPlugin},
-    Manager, Runtime, State,
+    AppHandle, Manager, Runtime,
 };
 
 #[cfg(target_os = "android")]
@@ -111,9 +111,9 @@ pub struct BrightnessResult {
 /// `@TauriPlugin(permissions = [...])` annotation.
 #[tauri::command]
 async fn check_permissions<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
 ) -> Result<serde_json::Value, String> {
-    state
+    app.state::<Printer<R>>()
         .call("checkPermissions", serde_json::json!({}))
         .await
 }
@@ -123,10 +123,10 @@ async fn check_permissions<R: Runtime>(
 /// `check_permissions`. The frontend only calls this on SDK >= 31.
 #[tauri::command]
 async fn request_permissions<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
     permissions: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
-    state
+    app.state::<Printer<R>>()
         .call(
             "requestPermissions",
             serde_json::json!({ "permissions": permissions }),
@@ -136,16 +136,16 @@ async fn request_permissions<R: Runtime>(
 
 #[tauri::command]
 async fn bluetooth_state<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
 ) -> Result<BluetoothState, String> {
-    state.call("bluetoothState", serde_json::json!({})).await
+    app.state::<Printer<R>>().call("bluetoothState", serde_json::json!({})).await
 }
 
 #[tauri::command]
 async fn list_paired<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
 ) -> Result<PairedDevices, String> {
-    state.call("listPaired", serde_json::json!({})).await
+    app.state::<Printer<R>>().call("listPaired", serde_json::json!({})).await
 }
 
 /// Sends raw ESC/POS bytes (base64) to a paired printer over SPP.
@@ -154,7 +154,7 @@ async fn list_paired<R: Runtime>(
 /// caller can mark the queue job failed with the real reason.
 #[tauri::command]
 async fn print_bytes<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
     address: String,
     data_base64: String,
     timeout_ms: Option<i64>,
@@ -166,7 +166,7 @@ async fn print_bytes<R: Runtime>(
         return Err("[EMPTY_DATA] - data struk kosong, tidak ada yang dicetak".into());
     }
     let timeout_ms = timeout_ms.unwrap_or(10_000).clamp(3_000, 30_000);
-    state
+    app.state::<Printer<R>>()
         .call(
             "printBytes",
             serde_json::json!({
@@ -182,9 +182,9 @@ async fn print_bytes<R: Runtime>(
 /// when nothing is connected (`disconnected: false`).
 #[tauri::command]
 async fn disconnect<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
 ) -> Result<DisconnectResult, String> {
-    state.call("disconnect", serde_json::json!({})).await
+    app.state::<Printer<R>>().call("disconnect", serde_json::json!({})).await
 }
 
 /// QRIS fullscreen: `enabled = true` sets window brightness to max
@@ -192,10 +192,10 @@ async fn disconnect<R: Runtime>(
 /// (BRIGHTNESS_OVERRIDE_NONE) and clears the flag.
 #[tauri::command]
 async fn set_brightness<R: Runtime>(
-    state: State<'_, Printer<R>>,
+    app: AppHandle<R>,
     enabled: bool,
 ) -> Result<BrightnessResult, String> {
-    state
+    app.state::<Printer<R>>()
         .call("setBrightness", serde_json::json!({ "enabled": enabled }))
         .await
 }
@@ -203,8 +203,9 @@ async fn set_brightness<R: Runtime>(
 /// Initializes the plugin. Register with
 /// `.plugin(tauri_plugin_printer::init())` on the app builder.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    PluginBuilder::<R, ()>::new("printer")
-        .invoke_handler(tauri::generate_handler![
+    let builder = PluginBuilder::<R, ()>::new("printer");
+    #[cfg(not(target_os = "android"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
             check_permissions,
             request_permissions,
             bluetooth_state,
@@ -212,7 +213,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             print_bytes,
             disconnect,
             set_brightness,
-        ])
+        ]);
+    builder
         .setup(|app: &tauri::AppHandle<R>, _api: tauri::plugin::PluginApi<R, ()>| {
             #[cfg(target_os = "android")]
             let handle = _api.register_android_plugin(PLUGIN_IDENTIFIER, "PrinterPlugin")?;
