@@ -127,8 +127,8 @@ export function PengaturanToko({ profile, onBack, onProfile, onReset, onToast }:
         </div>
         <p className="mt-1.5 text-[13px] leading-5 text-slate-500 dark:text-zinc-400">
           Aplikasi terkunci PIN 6 digit. Ubah PIN, kode pemulihan, dan Bantuan
-          Pemulihan ada di Pengaturan &gt; Keamanan. Sidik jari menyusul
-          (bridge native belum ada) — PIN tetap jalan.
+          Pemulihan ada di Pengaturan &gt; Keamanan. Sidik jari bisa
+          diaktifkan di sana bila HP mendukung — PIN selalu jalan.
         </p>
       </section>
 

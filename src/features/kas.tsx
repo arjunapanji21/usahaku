@@ -15,6 +15,7 @@ import {
 } from "./shared";
 import { TxDetailSheet } from "./transaksi";
 import { clearDraft, readDraft, useAutosaveDraft } from "../lib/draft";
+import { normalizeWaNumber, openWhatsApp, whatsAppToast } from "../lib/whatsapp";
 
 /** S6 Kas. Saldo dari ledger (tunai laci + QRIS), Catat Biaya/Pendapatan
  *  solid 56px, prive/modal terpisah dari laba, riwayat ledger + detail +
@@ -595,9 +596,24 @@ function CustomerBonSheet({ customer, storeName, onClose, onChanged, onToast }: 
     return () => { live = false; };
   }, [customer.id, outstanding]);
   const waText = coreReminder?.text ?? localWaText;
-  const waUrl = coreReminder?.wa_url ?? (customer.whatsapp
-    ? `https://wa.me/${customer.whatsapp.replace(/[^\d]/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(waText)}`
-    : null);
+  // Nomor tersimpan pelanggan, ternormalisasi untuk wa.me (lib/whatsapp).
+  // coreReminder.wa_url tidak dipakai langsung: membuka URL di WebView
+  // tidak membuka WhatsApp — opener plugin yang melakukannya.
+  const waNumber = normalizeWaNumber(customer.whatsapp);
+  const [waBusy, setWaBusy] = useState(false);
+  const openWa = async () => {
+    if (waBusy) return;
+    setWaBusy(true);
+    try {
+      const r = await openWhatsApp({
+        number: customer.whatsapp, text: waText, requireNumber: true,
+      });
+      onToast(whatsAppToast(r,
+        `WhatsApp ${customer.name} terbuka — periksa pesan lalu tekan kirim`));
+    } finally {
+      setWaBusy(false);
+    }
+  };
 
   const pay = async () => {
     if (amountNum <= 0) return setError("Nominal pembayaran harus lebih dari nol");
@@ -718,16 +734,20 @@ function CustomerBonSheet({ customer, storeName, onClose, onChanged, onToast }: 
             className="btn-outline flex w-full items-center justify-center gap-2 text-[14px]">
             <Icon name="copy" size={17} /> Salin Teks Pengingat
           </button>
-          {customer.whatsapp && (
-            <a href={`https://wa.me/${customer.whatsapp.replace(/[^\d]/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(waText)}`}
-              target="_blank" rel="noreferrer"
-              className="btn-primary flex w-full items-center justify-center gap-2 text-[14px]">
-              <Icon name="message" size={17} /> Buka WhatsApp {customer.name}
-            </a>
-          )}
+          <button onClick={() => void openWa()} disabled={waBusy}
+            className="btn-primary flex w-full items-center justify-center gap-2 text-[14px] disabled:opacity-50">
+            <Icon name="message" size={17} />
+            {waBusy ? "Membuka WhatsApp…"
+              : waNumber ? `Buka WhatsApp ${customer.name}`
+                : customer.whatsapp ? "Nomor WhatsApp Tidak Valid — Salin Pengingat"
+                  : "Nomor Belum Ada — Salin Pengingat"}
+          </button>
           <p className="text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
-            WhatsApp terbuka dengan pesan terisi — kamu yang menekan kirim,
-            aplikasi tidak mengirim diam-diam.
+            {waNumber
+              ? "WhatsApp terbuka dengan pesan terisi — kamu yang menekan kirim, aplikasi tidak mengirim diam-diam."
+              : customer.whatsapp
+                ? `Nomor tersimpan (${customer.whatsapp}) tidak valid untuk WhatsApp. Perbaiki di Pengaturan Pelanggan di bawah, simpan, lalu coba lagi — sementara ini teks pengingat disalin.`
+                : "Isi nomor WhatsApp di Pengaturan Pelanggan di bawah lalu simpan, supaya pengingat bisa dibuka langsung di WhatsApp. Sementara ini teks pengingat disalin."}
           </p>
         </div>
 

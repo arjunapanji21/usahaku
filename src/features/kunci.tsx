@@ -6,12 +6,17 @@ import {
 } from "../lib/api-s8";
 import { Icon } from "../components/icons";
 import { SoftBadge, Toggle, WarnBox } from "../components/ui";
+import {
+  authenticateBiometric, checkBiometric, type BiometricAvailability,
+} from "../lib/biometric";
 
 /** S8 lock gate UI: buat PIN pertama, layar PIN, lupa PIN (kode pemulihan
  *  / Bantuan Pemulihan), kode pemulihan sekali tampil, auto-lock timer.
  *  DESIGN.md §4: layar kunci hanya PIN/sidik jari/Lupa PIN — tidak ada
- *  import/export di sini. Sidik jari berlabel jujur "menyusul" sampai
- *  bridge biometrik native ada; PIN selalu jalan. */
+ *  import/export di sini. Sidik jari via plugin resmi tauri-plugin-
+ *  biometric (lib/biometric.ts): tombol hanya tampil bila toggle Keamanan
+ *  aktif DAN hardware tersedia; PIN selalu jalan sebagai fallback dan
+ *  tidak ada kredensial yang disimpan untuk biometrik. */
 
 /** Pengaturan → Kunci Aplikasi (wired by parent) calls this; App listens. */
 export const LOCK_APP_EVENT = "usahaku:lock-app";
@@ -331,6 +336,10 @@ export function LockScreen({ storeName, ownerName, status, onUnlocked, onToast }
   const [lockedUntil, setLockedUntil] = useState<number | null>(status.locked_until_epoch);
   const [now, setNow] = useState(Date.now());
   const [helpEnabled, setHelpEnabled] = useState(status.recovery_help_enabled);
+  const [fingerprintEnabled, setFingerprintEnabled] = useState(status.fingerprint_enabled);
+  const [bio, setBio] = useState<BiometricAvailability | null>(null);
+  const [bioBusy, setBioBusy] = useState(false);
+  const bioPromptedRef = useRef(false);
   const [resetSubmit, setResetSubmit] = useState<
     ((pin: string, confirm: string) => Promise<{ recovery_code: string }>) | null>(null);
 
@@ -353,9 +362,42 @@ export function LockScreen({ storeName, ownerName, status, onUnlocked, onToast }
     apiS8.auth.status().then((s) => {
       setLockedUntil(s.locked_until_epoch);
       setHelpEnabled(s.recovery_help_enabled);
+      setFingerprintEnabled(s.fingerprint_enabled);
       if (s.failed_attempts > 0) setAttemptsLeft(s.attempts_remaining);
     }).catch(() => { /* status prop already shown */ });
   }, []);
+
+  // Sidik jari: cek hardware hanya bila toggle Keamanan aktif.
+  useEffect(() => {
+    if (!fingerprintEnabled) { setBio(null); return; }
+    let live = true;
+    void checkBiometric().then((b) => { if (live) setBio(b); });
+    return () => { live = false; };
+  }, [fingerprintEnabled]);
+
+  const unlockWithBiometric = useCallback(async () => {
+    if (bioBusy) return;
+    setBioBusy(true); setError("");
+    try {
+      await authenticateBiometric("Buka kunci UsahaKu");
+      onUnlocked();
+    } catch (e) {
+      // Gagal/batal: tetap di layar PIN, alasan jujur, PIN selalu jalan.
+      setInfo(errMsg(e));
+    } finally {
+      setBioBusy(false);
+    }
+  }, [bioBusy, onUnlocked]);
+
+  // Prompt otomatis sekali saat layar kunci tampil (bukan saat lockout
+  // PIN — saat lockout tombol tetap ada untuk ditekan manual, karena
+  // biometrik punya batas percobaan sendiri dari OS).
+  useEffect(() => {
+    if (mode !== "pin" || bioPromptedRef.current) return;
+    if (!fingerprintEnabled || !bio?.available || lockoutLeft > 0) return;
+    bioPromptedRef.current = true;
+    void unlockWithBiometric();
+  }, [mode, fingerprintEnabled, bio, lockoutLeft, unlockWithBiometric]);
 
   const verify = async (pin: string) => {
     setBusy(true); setError(""); setInfo("");
@@ -455,13 +497,18 @@ export function LockScreen({ storeName, ownerName, status, onUnlocked, onToast }
         onComplete={(pin) => void verify(pin)}
         footer={(
           <div className="space-y-2.5 pb-2">
-            <button
-              onClick={() => setInfo(status.fingerprint_enabled
-                ? "Sidik jari sudah diaktifkan di Keamanan, tapi bridge biometrik menyusul di versi berikutnya — masuk dengan PIN dulu."
-                : "Sidik jari menyusul di versi berikutnya — masuk dengan PIN dulu.")}
-              className="btn-outline flex w-full items-center justify-center gap-2 text-[14px]">
-              <Icon name="lock" size={18} /> Sidik Jari (menyusul)
-            </button>
+            {fingerprintEnabled && bio?.available && (
+              <button onClick={() => void unlockWithBiometric()} disabled={bioBusy || busy}
+                className="btn-outline flex w-full items-center justify-center gap-2 text-[14px] disabled:opacity-50">
+                <Icon name="shield" size={18} />
+                {bioBusy ? "Menunggu sidik jari…" : `Buka dengan ${bio.label}`}
+              </button>
+            )}
+            {fingerprintEnabled && bio && !bio.available && (
+              <p className="px-1 text-center text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
+                Sidik jari sedang tidak bisa dipakai di HP ini — masuk dengan PIN.
+              </p>
+            )}
             <button onClick={() => { setMode("lupa"); setError(""); setInfo(""); }}
               className="flex min-h-11 w-full items-center justify-center text-[14px] font-semibold text-emerald-700 dark:text-emerald-400">
               Lupa PIN?

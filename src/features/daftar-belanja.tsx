@@ -6,6 +6,7 @@ import {
   BackRow, EmptyState, ErrorBox, Field, Loading, Sheet, SoftBadge,
 } from "../components/ui";
 import type { ShoppingPrefill } from "./stok";
+import { openWhatsApp, whatsAppToast } from "../lib/whatsapp";
 
 /** Daftar belanja (S11): stok menipis/habis + kebutuhan rencana produksi,
  *  checklist, qty bisa diubah, estimasi dari harga beli terakhir,
@@ -275,11 +276,16 @@ export function DaftarBelanjaScreen({ dataVersion, onToast, onBack, onMakePurcha
             }} className="btn-outline flex w-full items-center justify-center gap-2 text-[14px]">
               <Icon name="copy" size={17} /> Salin Teks
             </button>
-            <a href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
-              target="_blank" rel="noreferrer"
-              className="btn-primary flex w-full items-center justify-center gap-2 text-[14px]">
+            <button onClick={async () => {
+              // Tanpa nomor: wa.me/?text= membuka pemilih penerima di
+              // WhatsApp (via opener/intent di HP); gagal = teks disalin.
+              const r = await openWhatsApp({ text: waText });
+              onToast(whatsAppToast(r,
+                "WhatsApp terbuka — pilih penerima, periksa teks, lalu tekan kirim"));
+              if (r.ok) setWaOpen(false);
+            }} className="btn-primary flex w-full items-center justify-center gap-2 text-[14px]">
               <Icon name="message" size={18} /> Buka WhatsApp
-            </a>
+            </button>
             <p className="text-[12px] leading-4 text-slate-500 dark:text-zinc-400">
               WhatsApp terbuka dengan teks terisi; kamu yang memilih penerima
               dan menekan kirim — aplikasi tidak mengirim diam-diam.

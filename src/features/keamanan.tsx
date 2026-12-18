@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { errMsg, isNative } from "../lib/api";
 import { apiS8, weakPinReason, type AuthStatus } from "../lib/api-s8";
+import {
+  authenticateBiometric, checkBiometric, type BiometricAvailability,
+} from "../lib/biometric";
 import { Icon } from "../components/icons";
 import {
   BackRow, ErrorBox, Loading, SectionTitle, Sheet, SoftBadge, Toggle,
@@ -25,12 +28,50 @@ export function KeamananScreen({ onBack, onToast, onLockNow }: {
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<null | "ubah-pin" | "kode-baru" | "buat-pin">(null);
+  // Ketersediaan hardware sidik jari (null = sedang diperiksa).
+  const [bio, setBio] = useState<BiometricAvailability | null>(null);
+  const [bioBusy, setBioBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void checkBiometric().then((b) => { if (live) setBio(b); });
+    return () => { live = false; };
+  }, []);
 
   const load = useCallback(() => {
     setError("");
     apiS8.auth.status().then(setStatus).catch((e) => setError(errMsg(e)));
   }, []);
   useEffect(load, [load]);
+
+  /** Toggle sidik jari: mengaktifkan hanya bila hardware tersedia DAN
+   *  satu prompt biometrik berhasil (bukti enrollment jalan). Gagal =
+   *  toggle tidak berubah, alasan jujur via toast. PIN selalu fallback. */
+  const toggleFingerprint = async (v: boolean) => {
+    if (bioBusy) return;
+    if (!v) {
+      await patch(() => apiS8.auth.setFingerprintEnabled(false), "Sidik jari dimatikan");
+      return;
+    }
+    setBioBusy(true);
+    try {
+      const avail = await checkBiometric();
+      setBio(avail);
+      if (!avail.available) {
+        onToast(avail.reason ?? "Sidik jari tidak tersedia di HP ini. Masuk tetap dengan PIN.");
+        load();
+        return;
+      }
+      await authenticateBiometric("Aktifkan sidik jari untuk membuka UsahaKu");
+      await apiS8.auth.setFingerprintEnabled(true);
+      onToast("Sidik jari aktif — layar kunci bisa dibuka dengan sidik jari, PIN tetap bisa dipakai");
+      load();
+    } catch (e) {
+      onToast(errMsg(e));
+      load();
+    } finally {
+      setBioBusy(false);
+    }
+  };
 
   const patch = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); onToast(ok); load(); }
@@ -91,10 +132,17 @@ export function KeamananScreen({ onBack, onToast, onLockNow }: {
 
           <section className="card px-4 py-2">
             <Toggle checked={status.fingerprint_enabled}
-              onChange={(v) => void patch(() => apiS8.auth.setFingerprintEnabled(v),
-                v ? "Sidik jari diaktifkan (bridge menyusul)" : "Sidik jari dimatikan")}
-              label="Sidik Jari (menyusul)"
-              hint="Pilihan ini tersimpan, tapi pembaca sidik jari HP belum terhubung di versi ini. Masuk tetap dengan PIN sampai bridge biometrik tersedia." />
+              onChange={(v) => void toggleFingerprint(v)}
+              label={bio && bio.label !== "Sidik jari" ? `Biometrik (${bio.label})` : "Sidik Jari"}
+              hint={bioBusy
+                ? "Memeriksa sidik jari… sentuh sensor bila diminta HP."
+                : bio === null
+                  ? "Memeriksa pembaca sidik jari HP ini…"
+                  : bio.available
+                    ? "Buka layar kunci dengan sidik jari HP ini. PIN tetap bisa dipakai kapan saja, dan tidak ada PIN yang disimpan untuk sidik jari."
+                    : status.fingerprint_enabled
+                      ? `Sedang tidak bisa dipakai: ${bio.reason ?? "tidak tersedia di HP ini."} Masuk dengan PIN, atau matikan pilihan ini.`
+                      : (bio.reason ?? "Tidak tersedia di HP ini. Masuk tetap dengan PIN.")} />
             <div className="border-t border-slate-100 dark:border-zinc-800">
               <Toggle checked={status.recovery_help_enabled}
                 onChange={(v) => void patch(() => apiS8.auth.setRecoveryHelpEnabled(v),

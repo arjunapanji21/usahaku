@@ -30,7 +30,7 @@ import { ItemPicker } from "../components/searchable-select";
  *  bayar tunai/QRIS manual/bon/split tunai+QRIS; DP + pelunasan jadi
  *  penjualan; retur dari detail penjualan (transaksi.tsx). Scan barcode kamera S10 (BarcodeDetector/ZXing lokal/manual). S9: QRIS dinamis fullscreen (porsi QRIS saja saat
  *  split, konfirmasi settlement manual) + struk masuk antrean cetak
- *  setelah bayar; bridge Bluetooth printer menyusul — berlabel jujur. */
+ *  setelah bayar; bridge Bluetooth printer native (plugin lokal). */
 
 interface CartLine {
   key: string;
@@ -256,8 +256,17 @@ export function Kasir({ dataVersion, storeName, onChanged, onToast, onBack,
       try {
         const prefs = await api79.prefs.get();
         if (prefs.autoPrint) {
-          await api79.print.enqueue(result.transaction_id, prefs.paper);
-          printNote = " · struk masuk antrean cetak";
+          const job = await api79.print.enqueue(result.transaction_id, prefs.paper);
+          if (prefs.device) {
+            try {
+              await api79.print.sendJob(job.id, prefs.device.address);
+              printNote = " · struk tercetak";
+            } catch (e) {
+              printNote = ` · cetak gagal, struk di antrean: ${errMsg(e)}`;
+            }
+          } else {
+            printNote = " · struk masuk antrean cetak";
+          }
         }
       } catch (e) {
         printNote = ` · antrean cetak gagal: ${errMsg(e)}`;
@@ -1539,12 +1548,16 @@ function ReceiptSheet({ txId, storeName, onClose, onToast }: {
     try {
       const prefs = await api79.prefs.get();
       const job = await api79.print.enqueue(txId, prefs.paper);
-      setQueued(true);
-      onToast(job.is_reprint
-        ? "Cetak ulang masuk antrean (ditandai CETAK ULANG)"
-        : "Struk masuk antrean cetak — Bluetooth menyusul, lihat Pengaturan > Printer Thermal");
+      if (prefs.device) {
+        await api79.print.sendJob(job.id, prefs.device.address);
+        setQueued(true);
+        onToast(job.is_reprint ? "Cetak ulang terkirim ke printer" : "Struk terkirim ke printer");
+      } else {
+        setQueued(true);
+        onToast("Struk masuk antrean — pilih printer di Pengaturan > Printer Thermal");
+      }
     } catch (e) {
-      onToast(`Antrean cetak gagal: ${errMsg(e)}`);
+      onToast(`Cetak gagal, struk tetap di antrean: ${errMsg(e)}`);
     } finally {
       setQueueBusy(false);
     }
@@ -1617,9 +1630,9 @@ function ReceiptSheet({ txId, storeName, onClose, onToast }: {
           <button onClick={() => void enqueuePrint()} disabled={queueBusy || queued}
             className="btn-outline flex w-full items-center justify-center gap-2 text-[14px]">
             <Icon name="printer" size={18} />
-            {queued ? "Sudah Masuk Antrean Cetak"
-              : queueBusy ? "Memasukkan ke antrean…"
-                : "Cetak Struk (Antrean) · Bluetooth menyusul"}
+            {queued ? "Sudah Diproses Cetak"
+              : queueBusy ? "Mengirim ke printer…"
+                : "Cetak Struk"}
           </button>
           <button onClick={onClose}
             className="btn-primary flex w-full items-center justify-center text-[15px]">

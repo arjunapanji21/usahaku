@@ -380,8 +380,11 @@ function QrPreview({ amount }: { amount: number }) {
 /* ---------------- fullscreen customer QR ---------------- */
 
 /** White, high-contrast customer screen: merchant + amount large, QR
- *  with quiet zone, wake lock while shown. Brightness boost needs the
- *  native bridge and is labelled as pending, not faked. */
+ *  with quiet zone. While shown, the native plugin
+ *  (plugins/tauri-plugin-printer) raises window brightness to max and
+ *  holds FLAG_KEEP_SCREEN_ON; both are restored on close/unmount.
+ *  The Web Wake Lock runs alongside as a fallback (and is the only
+ *  mechanism in the browser preview, where brightness is a no-op). */
 export function QrisFullscreen({ amount, busy, testMode, onReceived, onCancel }: {
   amount: number; busy: boolean; testMode?: boolean;
   onReceived: () => void; onCancel: () => void;
@@ -410,7 +413,16 @@ export function QrisFullscreen({ amount, busy, testMode, onReceived, onCancel }:
       if (cancelled) r();
       else release = r;
     });
-    return () => { cancelled = true; release?.(); };
+    // Native max brightness + keep-screen-on while the QR is shown;
+    // restored in cleanup so closing/unmounting always returns the
+    // phone to its system brightness. Failure is non-fatal: the QR
+    // still shows, just without the boost.
+    void api79.display.setBrightness(true);
+    return () => {
+      cancelled = true;
+      release?.();
+      void api79.display.setBrightness(false);
+    };
   }, []);
 
   return (
@@ -451,8 +463,10 @@ export function QrisFullscreen({ amount, busy, testMode, onReceived, onCancel }:
 
         <p className="mt-2 text-center text-[13px] leading-5 text-slate-500">
           Pindai dengan e-wallet atau m-banking. Nominal sudah terkunci —
-          tidak perlu diketik. Naikkan kecerahan layar bila QR sulit
-          dipindai.
+          tidak perlu diketik.
+          {isNative
+            ? " Kecerahan layar dinaikkan otomatis selama QR tampil."
+            : " Naikkan kecerahan layar bila QR sulit dipindai."}
         </p>
       </div>
       <div className="pb-safe mx-auto w-full max-w-md space-y-2.5 px-5 pb-5">
