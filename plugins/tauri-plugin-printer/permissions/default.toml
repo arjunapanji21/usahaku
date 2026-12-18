@@ -1,0 +1,19 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Allows the UsahaKu frontend to use the local printer plugin: check/request
+the Android BLUETOOTH_CONNECT runtime permission, list already-paired
+Bluetooth devices (no discovery/scan), send ESC/POS bytes to a paired
+thermal printer over SPP, disconnect, and toggle max brightness +
+keep-screen-on for the QRIS fullscreen screen.
+"""
+permissions = [
+  "allow-check-permissions",
+  "allow-request-permissions",
+  "allow-bluetooth-state",
+  "allow-list-paired",
+  "allow-print-bytes",
+  "allow-disconnect",
+  "allow-set-brightness",
+]
