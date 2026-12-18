@@ -11,7 +11,7 @@ android {
     // 34 = the platform installed by .github/workflows/android.yml.
     // BLUETOOTH_CONNECT (API 31) and everything else used here compile
     // against 34; runtime guards handle older devices.
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         // Matches bundle.android.minSdkVersion in src-tauri/tauri.conf.json.
