@@ -40,6 +40,11 @@ pub struct Printer<R: Runtime> {
     _marker: std::marker::PhantomData<fn() -> R>,
 }
 
+// PluginHandle<R> is Send+Sync; explicit impls stop rustc failing to
+// infer R through the blanket Send impls in State<Printer<R>>.
+unsafe impl<R: Runtime> Send for Printer<R> {}
+unsafe impl<R: Runtime> Sync for Printer<R> {}
+
 impl<R: Runtime> Printer<R> {
     async fn call<T: serde::de::DeserializeOwned>(
         &self,
