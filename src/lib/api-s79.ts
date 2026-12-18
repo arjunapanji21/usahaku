@@ -97,6 +97,16 @@ export interface PrintJob {
   created_at: string; printed_at: string | null;
 }
 
+/* ---- native printer bridge (plugins/tauri-plugin-printer) ---- */
+
+export interface BluetoothState {
+  supported: boolean; enabled: boolean;
+  /** Android <12: always true (no runtime permission). 12+: BLUETOOTH_CONNECT. */
+  permission_granted: boolean; sdk_int: number;
+}
+export interface PairedDevice { name: string; address: string }
+export interface PrintSendResult { bytes_written: number; address: string }
+
 /** Backend QRIS test vector (core s789.rs STATIC_QRIS) — preview seed. */
 export const EXAMPLE_QRIS_STATIC =
   "00020101021126660014ID.CO.QRIS.WWW011893600914312345678902151234567890123450303UMI5204541153033605502015802ID5913WARUNG MAKMUR6005JAMBI61053611162100106INV0016304DCFB";
@@ -115,6 +125,7 @@ interface S79Store {
   seq: number;
   paper: PaperWidth;
   autoPrint: boolean;
+  printerDevice: PairedDevice | null;
 }
 
 const dayStr = (d: Date) =>
@@ -175,7 +186,7 @@ function seedStore(): S79Store {
           payments: [], cash_received_rupiah: 0, change_rupiah: 0 },
       }),
     ],
-    seq: 4, paper: 58, autoPrint: true,
+    seq: 4, paper: 58, autoPrint: true, printerDevice: null,
   };
 }
 
@@ -798,21 +809,131 @@ export const api79 = {
       : mockCall(() => updateJob(id, (j) => {
           j.status = "pending"; j.attempts += 1; j.last_error = null;
         })),
+
+    /** Send one queued job's ESC/POS bytes (core-built, logo raster
+     *  included) to the paired printer via the native plugin, then
+     *  record the real outcome: printed only after the socket write
+     *  flushed, failed with the plugin's honest error otherwise.
+     *  Rethrows so the UI can toast the reason. */
+    sendJob: async (id: number, address: string): Promise<PrintJob> => {
+      const { escpos_base64 } = await api79.print.getJob(id);
+      try {
+        await api79.printerBridge.printBytes(address, escpos_base64);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message
+          : typeof e === "string" ? e : "Gagal mencetak, coba lagi";
+        await api79.print.markFailed(id, msg).catch(() => { /* keep original error */ });
+        throw e;
+      }
+      return api79.print.markPrinted(id);
+    },
+
+    /** Print every pending job oldest-first. Stops at the first
+     *  failure (printer off/out of range would fail them all) and
+     *  leaves the rest pending — never marks unprinted jobs printed. */
+    sendPending: async (address: string):
+      Promise<{ printed: number; failedJobId: number | null; error: string | null }> => {
+      const pending = (await api79.print.list("pending"))
+        .sort((a, b) => a.id - b.id);
+      let printed = 0;
+      for (const job of pending) {
+        try {
+          await api79.print.sendJob(job.id, address);
+          printed += 1;
+        } catch (e) {
+          return {
+            printed, failedJobId: job.id,
+            error: e instanceof Error ? e.message
+              : typeof e === "string" ? e : "Gagal mencetak",
+          };
+        }
+      }
+      return { printed, failedJobId: null, error: null };
+    },
+  },
+
+  /** Native Bluetooth bridge (local Tauri plugin `printer`).
+   *  Paired devices only — no discovery, so no BLUETOOTH_SCAN.
+   *  Browser preview: honest unsupported state, printBytes throws. */
+  printerBridge: {
+    state: (): Promise<BluetoothState> => isNative
+      ? invoke<BluetoothState>("plugin:printer|bluetooth_state")
+      : mockCall(() => ({
+          supported: false, enabled: false, permission_granted: false, sdk_int: 0,
+        })),
+    /** Android 12+ runtime prompt for BLUETOOTH_CONNECT.
+     *  Resolves true when granted (or not needed below SDK 31). */
+    requestPermission: async (): Promise<boolean> => {
+      if (!isNative) return false;
+      const st = await api79.printerBridge.state();
+      if (st.sdk_int < 31 || st.permission_granted) return true;
+      const res = await invoke<Record<string, string>>(
+        "plugin:printer|request_permissions", { permissions: ["bluetooth"] });
+      return res?.bluetooth === "granted";
+    },
+    listPaired: (): Promise<PairedDevice[]> => isNative
+      ? invoke<{ devices: PairedDevice[] }>("plugin:printer|list_paired")
+          .then((r) => r.devices)
+      : mockCall(() => []),
+    printBytes: (address: string, dataBase64: string): Promise<PrintSendResult> =>
+      isNative
+        ? invoke<PrintSendResult>("plugin:printer|print_bytes", {
+            address, dataBase64, timeoutMs: 10_000,
+          })
+        : mockCall(() => {
+            throw new Error(
+              "Pratinjau browser tidak bisa mencetak ke printer Bluetooth — " +
+              "pakai aplikasi Android UsahaKu");
+          }),
+    disconnect: (): Promise<{ disconnected: boolean }> => isNative
+      ? invoke<{ disconnected: boolean }>("plugin:printer|disconnect")
+      : mockCall(() => ({ disconnected: false })),
+  },
+
+  /** QRIS fullscreen display: native max brightness + keep-screen-on,
+   *  restored by the same call with enabled=false. Browser preview
+   *  is a no-op (returns false = not applied) — Web Wake Lock in
+   *  lib/qris.ts still covers keeping the preview awake. */
+  display: {
+    setBrightness: (enabled: boolean): Promise<boolean> => isNative
+      ? invoke<{ enabled: boolean }>("plugin:printer|set_brightness", { enabled })
+          .then((r) => r.enabled === enabled)
+          .catch(() => false)
+      : Promise.resolve(false),
   },
 
   /** Frontend-owned printer preferences (paper width, auto-enqueue
    *  after payment). Native persists via the generic settings command. */
   prefs: {
-    get: async (): Promise<{ paper: PaperWidth; autoPrint: boolean }> => {
+    get: async (): Promise<{
+      paper: PaperWidth; autoPrint: boolean; device: PairedDevice | null;
+    }> => {
       if (!isNative) {
         const s = loadStore();
-        return { paper: s.paper, autoPrint: s.autoPrint };
+        return { paper: s.paper, autoPrint: s.autoPrint, device: s.printerDevice };
       }
-      const [paper, auto] = await Promise.all([
+      const [paper, auto, address, name] = await Promise.all([
         invoke<string | null>("get_setting", { key: "printer_paper_width_mm" }),
         invoke<string | null>("get_setting", { key: "printer_auto_print" }),
+        invoke<string | null>("get_setting", { key: "printer_device_address" }),
+        invoke<string | null>("get_setting", { key: "printer_device_name" }),
       ]);
-      return { paper: paper === "80" ? 80 : 58, autoPrint: auto !== "0" };
+      return {
+        paper: paper === "80" ? 80 : 58, autoPrint: auto !== "0",
+        device: address ? { address, name: name || address } : null,
+      };
+    },
+    setDevice: async (device: PairedDevice | null): Promise<void> => {
+      if (isNative) {
+        await invoke("set_setting", {
+          key: "printer_device_address", value: device?.address ?? "",
+        });
+        await invoke("set_setting", {
+          key: "printer_device_name", value: device?.name ?? "",
+        });
+      } else {
+        const s = loadStore(); s.printerDevice = device; saveStore(s);
+      }
     },
     setPaper: async (paper: PaperWidth): Promise<void> => {
       if (isNative) {

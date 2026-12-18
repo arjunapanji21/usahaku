@@ -4,8 +4,10 @@ import type { PrintJob, Receipt } from "./api-s79";
 /** S9 printer helpers (frontend side): paper geometry, logo image ->
  *  grayscale bytes for set_store_logo, 1-bit preview rendering, and the
  *  monospace receipt preview that mirrors the core ESC/POS layout.
- *  The Bluetooth transport itself is a native bridge that does not exist
- *  yet — the UI says so honestly; queue + preview work today. */
+ *  The Bluetooth transport is the local Tauri plugin
+ *  (plugins/tauri-plugin-printer) reached via api79.printerBridge;
+ *  the ESC/POS bytes themselves (text + 1-bit logo raster GS v 0)
+ *  are built by the Rust core and fetched per queue job. */
 
 export type PaperWidth = 58 | 80;
 export const paperDots = (mm: PaperWidth) => (mm === 80 ? 576 : 384);
