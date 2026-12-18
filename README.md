@@ -27,10 +27,12 @@ Verifikasi lokal: `cargo test -p usahaku-core` **61/61 PASS**;
 `npm run build` PASS; preview 390×844 terang+gelap overflow 0, console
 error 0 (harness). Belum terverifikasi di device untuk batch final ini.
 
-Berlabel jujur menyusul (bukan janji UI): **bridge Bluetooth printer**
-(antrean + pratinjau ESC/POS 58/80mm aktif, kirim ke printer fisik belum) dan
-**bridge sidik jari** (PIN selalu jalan). Mode sederhana font besar penuh =
-v1.1. Belum ada keystore/APK release bertanda tangan; beta 5 pedagang belum.
+Bridge native (2026-12-18, lokal, compile Android menunggu CI): **printer
+Bluetooth ESC/POS** plugin lokal Kotlin (paired-only, izin Android 12+),
+**sidik jari** tauri-plugin-biometric (PIN selalu jalan), kecerahan +
+wakelock QRIS fullscreen, WhatsApp wa.me via opener. Belum terbukti fisik
+di printer/sensor Arjuna. Mode sederhana font besar penuh = v1.1; beta 5
+pedagang belum.
 
 ## Fitur
 
@@ -117,7 +119,7 @@ uji migrasi/update), lalu centang satu per satu:
    konfirmasi backup keystore oleh Arjuna.
 2. Uji device final (checklist di atas), termasuk QRIS e-wallet/bank/acquirer,
    OCR struk nyata, HP kelas bawah mode pesawat.
-3. Bridge Bluetooth printer + bridge sidik jari (berlabel menyusul di UI).
+3. Uji fisik bridge Bluetooth printer + sidik jari + kecerahan QRIS + WA.
 4. Beta 5 pedagang HP kelas bawah; temuan kritis nol sebelum rilis publik.
 5. Keputusan enkripsi database penuh dievaluasi ulang sebelum rilis publik
    (v1: PIN = kunci aplikasi + proteksi backup, DESIGN.md §4).

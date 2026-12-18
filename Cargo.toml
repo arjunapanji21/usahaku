@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/usahaku-core", "src-tauri"]
+exclude = ["plugins/tauri-plugin-printer"]
 
 # Release lebih kecil tanpa mengubah logika/perilaku:
 # - strip: buang simbol debug dari biner/.so (ukuran turun nyata).
