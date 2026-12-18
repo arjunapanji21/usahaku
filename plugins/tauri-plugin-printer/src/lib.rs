@@ -208,7 +208,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             disconnect,
             set_brightness,
         ])
-        .setup(|app, _api| {
+        .setup(|app: &mut tauri::App<R>, _api| {
             #[cfg(target_os = "android")]
             let handle = _api.register_android_plugin(PLUGIN_IDENTIFIER, "PrinterPlugin")?;
             app.manage(Printer::<R> {
