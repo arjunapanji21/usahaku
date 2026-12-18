@@ -76,5 +76,9 @@ if not has_signing_config:
                  "(release signing would silently not apply)")
     text = text.replace('getByName("release") {',
                         'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")', 1)
+# Template kadang memberi targetSdk sebagai String? (properties) padahal
+# compileSdk/targetSdk butuh Int di build release.
+text=re.sub(r"compileSdk\s*=\s*targetSdk\b(?!\?)","compileSdk = targetSdk?.toString()?.toIntOrNull() ?: 35",text)
+text=re.sub(r"(?m)^(\s*)targetSdk\s*=\s*targetSdk\s*$",r"\1targetSdk = targetSdk?.toString()?.toIntOrNull() ?: 35",text)
 gradle.write_text(text)
 print("patched", gradle)
