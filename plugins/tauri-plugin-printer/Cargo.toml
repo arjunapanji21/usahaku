@@ -1,0 +1,28 @@
+# Standalone plugin crate: intentionally NOT a member of the app
+# workspace (root Cargo.toml lists crates/usahaku-core + src-tauri).
+# The app links it as a path dependency (see
+# scripts/patch-android-printer-plugin.py, applied in CI).
+[workspace]
+
+[package]
+name = "tauri-plugin-printer"
+version = "0.1.0"
+description = "UsahaKu local plugin: Bluetooth thermal printer (ESC/POS over SPP) + QRIS fullscreen brightness/wakelock for Android."
+edition = "2021"
+rust-version = "1.77.2"
+links = "tauri-plugin-printer"
+
+[package.metadata.platforms.support]
+windows = { level = "none", notes = "Android only; commands return an honest error elsewhere" }
+linux = { level = "none", notes = "Android only; commands return an honest error elsewhere" }
+macos = { level = "none", notes = "Android only; commands return an honest error elsewhere" }
+android = { level = "full", notes = "Paired Bluetooth SPP printer + window brightness/keep-screen-on" }
+ios = { level = "none", notes = "Not implemented" }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2" }
