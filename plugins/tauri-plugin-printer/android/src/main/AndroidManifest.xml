@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  UsahaKu printer plugin manifest. Merged into the app manifest by the
+  Android Gradle plugin (library manifest merging), so no patch of the
+  generated gen/android project is needed for these permissions.
+
+  Paired-devices-only design: the user pairs the thermal printer once
+  in Android Settings; the app never runs Bluetooth discovery, so
+  BLUETOOTH_SCAN (and location) are intentionally NOT requested.
+  Android 12+ (API 31+) runtime permission for connecting to / listing
+  paired devices is BLUETOOTH_CONNECT only.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 12+: runtime permission, requested via the plugin's
+         requestPermissions command before listing/connecting. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Android 11 and below: install-time permissions for paired
+         devices + SPP connect. Capped at API 30 so they disappear
+         from the merged manifest on newer target SDKs. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+
+    <!-- Printer is optional hardware: never block install on devices
+         without Bluetooth. No WAKE_LOCK permission: QRIS fullscreen
+         uses the window FLAG_KEEP_SCREEN_ON instead. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+
+</manifest>
