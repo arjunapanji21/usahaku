@@ -973,6 +973,15 @@ fn bon_reminder(state: State<AppState>, customer_id: i64)
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Worker B: plugin resmi sidik jari (biometric) + pembuka URL
+        // eksternal (opener, untuk wa.me). Izinnya di capabilities/default.json.
+        .plugin(tauri_plugin_biometric::init())
+        .plugin(tauri_plugin_opener::init())
+        // Worker A: plugin lokal printer Bluetooth ESC/POS + kecerahan
+        // QRIS (plugins/tauri-plugin-printer). Dependensi path +
+        // izin "printer:default" dipasang idempoten di CI oleh
+        // scripts/patch-android-printer-plugin.py.
+        .plugin(tauri_plugin_printer::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir");
             std::fs::create_dir_all(&dir).ok();
