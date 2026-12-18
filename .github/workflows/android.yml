@@ -35,6 +35,13 @@ jobs:
       - run: npm ci
       - name: Core invariant tests
         run: cargo test -p usahaku-core
+      # Plugin lokal printer (worker A): pasang dependensi path +
+      # izin printer:default secara idempoten sebelum android init,
+      # supaya CLI menemukan library Android plugin-nya. Izin
+      # BLUETOOTH_CONNECT datang dari AndroidManifest plugin (merge
+      # Gradle), bukan patch manifest aplikasi.
+      - name: Wire local printer plugin (idempotent patch)
+        run: python3 scripts/patch-android-printer-plugin.py
       - name: Generate Android project (not committed)
         run: npm run tauri android init
       - name: Pasang ikon brand + adaptive icon ke proyek Android
@@ -46,6 +53,18 @@ jobs:
           fi
       - name: Build debug APK
         run: npm run tauri android build -- --debug --apk
+      # Gerbang jujur bridge printer: izin Bluetooth harus benar-benar
+      # ter-merge ke APK final, bukan hanya ada di manifest plugin.
+      - name: Verify Bluetooth permission merged into APK
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*debug*.apk' | head -1)
+          test -n "$APK"
+          echo "APK: $APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | tee /tmp/apk-permissions.txt
+          grep -q "android.permission.BLUETOOTH_CONNECT" /tmp/apk-permissions.txt
+          if grep -q "android.permission.BLUETOOTH_SCAN" /tmp/apk-permissions.txt; then
+            echo "BLUETOOTH_SCAN tidak boleh ada: desain paired-only"; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: usahaku-debug-apk
