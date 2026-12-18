@@ -198,7 +198,7 @@ async fn set_brightness<R: Runtime>(
 /// Initializes the plugin. Register with
 /// `.plugin(tauri_plugin_printer::init())` on the app builder.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    PluginBuilder::<R>::new("printer")
+    PluginBuilder::<R, ()>::new("printer")
         .invoke_handler(tauri::generate_handler![
             check_permissions,
             request_permissions,
@@ -208,7 +208,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             disconnect,
             set_brightness,
         ])
-        .setup(|app: &mut tauri::App<R>, _api| {
+        .setup(|app: &tauri::AppHandle<R>, _api: tauri::plugin::PluginApi<R, ()>| {
             #[cfg(target_os = "android")]
             let handle = _api.register_android_plugin(PLUGIN_IDENTIFIER, "PrinterPlugin")?;
             app.manage(Printer::<R> {
