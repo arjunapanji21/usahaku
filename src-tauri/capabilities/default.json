@@ -1,7 +1,24 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
+  "description": "Minimal capability set for the UsahaKu scaffold. Native bridges (OCR, printer, barcode, fingerprint) add their own permissions in later steps. Worker B: biometric:default (status + authenticate saja, tanpa biometric-cipher/kredensial) dan opener hanya untuk URL wa.me (pengingat bon + bagikan daftar belanja).",
   "identifier": "default",
-  "description": "Minimal capability set for the UsahaKu scaffold. Native bridges (OCR, printer, barcode, fingerprint) add their own permissions in later steps.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "biometric:default",
+    {
+      "allow": [
+        {
+          "url": "https://wa.me/*"
+        },
+        {
+          "url": "https://wa.me/**"
+        }
+      ],
+      "identifier": "opener:allow-open-url"
+    },
+    "printer:default"
+  ],
+  "windows": [
+    "main"
+  ]
 }
