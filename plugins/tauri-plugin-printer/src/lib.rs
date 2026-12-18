@@ -198,7 +198,7 @@ async fn set_brightness<R: Runtime>(
 /// Initializes the plugin. Register with
 /// `.plugin(tauri_plugin_printer::init())` on the app builder.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    PluginBuilder::new("printer")
+    PluginBuilder::<R>::new("printer")
         .invoke_handler(tauri::generate_handler![
             check_permissions,
             request_permissions,
